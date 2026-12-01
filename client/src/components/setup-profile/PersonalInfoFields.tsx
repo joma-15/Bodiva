@@ -63,9 +63,9 @@ export default function PersonalInfoFields({
   onActivityLevelChange,
 }: PersonalInfoFieldsProps) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* ── Row 1: Age & Height ── */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Age */}
         <div>
           <FieldLabel
@@ -79,15 +79,15 @@ export default function PersonalInfoFields({
               </svg>
             }
           />
-          <div className="flex items-center rounded-xl border border-gray-200 bg-white px-4 py-2.5 focus-within:border-[#1a1a2e] transition-colors">
+          <div className="flex items-center rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 sm:px-4 focus-within:border-[#1a1a2e] transition-colors">
             <input
               type="number"
               placeholder="Enter your age"
               value={age}
               onChange={(e) => onAgeChange(e.target.value)}
-              className="w-full bg-transparent text-sm text-gray-800 placeholder-gray-400 outline-none"
+              className="min-w-0 w-full bg-transparent text-sm text-gray-800 placeholder-gray-400 outline-none"
             />
-            <span className="ml-2 text-xs text-gray-400 whitespace-nowrap">years</span>
+            <span className="ml-2 shrink-0 text-xs text-gray-400 whitespace-nowrap">years</span>
           </div>
         </div>
 
@@ -101,18 +101,18 @@ export default function PersonalInfoFields({
               </svg>
             }
           />
-          <div className="flex items-center rounded-xl border border-gray-200 bg-white px-4 py-2.5 focus-within:border-[#1a1a2e] transition-colors">
+          <div className="flex items-center rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 sm:px-4 focus-within:border-[#1a1a2e] transition-colors">
             <input
               type="number"
               placeholder="Enter your height"
               value={height}
               onChange={(e) => onHeightChange(e.target.value)}
-              className="w-full bg-transparent text-sm text-gray-800 placeholder-gray-400 outline-none"
+              className="min-w-0 w-full bg-transparent text-sm text-gray-800 placeholder-gray-400 outline-none"
             />
             <select
               value={heightUnit}
               onChange={(e) => onHeightUnitChange(e.target.value)}
-              className="ml-2 bg-transparent text-xs text-gray-400 outline-none cursor-pointer"
+              className="ml-2 shrink-0 bg-transparent text-xs text-gray-500 outline-none cursor-pointer"
             >
               <option value="cm">cm</option>
               <option value="ft">ft</option>
@@ -122,7 +122,7 @@ export default function PersonalInfoFields({
       </div>
 
       {/* ── Row 2: Weight & Activity Level ── */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Weight */}
         <div>
           <FieldLabel
@@ -134,18 +134,18 @@ export default function PersonalInfoFields({
               </svg>
             }
           />
-          <div className="flex items-center rounded-xl border border-gray-200 bg-white px-4 py-2.5 focus-within:border-[#1a1a2e] transition-colors">
+          <div className="flex items-center rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 sm:px-4 focus-within:border-[#1a1a2e] transition-colors">
             <input
               type="number"
               placeholder="Enter your weight"
               value={weight}
               onChange={(e) => onWeightChange(e.target.value)}
-              className="w-full bg-transparent text-sm text-gray-800 placeholder-gray-400 outline-none"
+              className="min-w-0 w-full bg-transparent text-sm text-gray-800 placeholder-gray-400 outline-none"
             />
             <select
               value={weightUnit}
               onChange={(e) => onWeightUnitChange(e.target.value)}
-              className="ml-2 bg-transparent text-xs text-gray-400 outline-none cursor-pointer"
+              className="ml-2 shrink-0 bg-transparent text-xs text-gray-500 outline-none cursor-pointer"
             >
               <option value="kg">kg</option>
               <option value="lbs">lbs</option>
@@ -164,18 +164,35 @@ export default function PersonalInfoFields({
               </svg>
             }
           />
-          <select
-            value={activityLevel}
-            onChange={(e) => onActivityLevelChange(e.target.value)}
-            className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm text-gray-400 outline-none cursor-pointer focus:border-[#1a1a2e] transition-colors appearance-none"
-          >
-            <option value="">Select your activity level</option>
-            <option value="sedentary">Sedentary</option>
-            <option value="lightly-active">Lightly Active</option>
-            <option value="moderately-active">Moderately Active</option>
-            <option value="very-active">Very Active</option>
-            <option value="extra-active">Extra Active</option>
-          </select>
+          <div className="relative">
+            <select
+              value={activityLevel}
+              onChange={(e) => onActivityLevelChange(e.target.value)}
+              className={`w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-3.5 pr-9 sm:pl-4 text-sm outline-none cursor-pointer focus:border-[#1a1a2e] transition-colors appearance-none ${
+                activityLevel ? "text-gray-800" : "text-gray-400"
+              }`}
+            >
+              <option value="">Select your activity level</option>
+              <option value="sedentary">Sedentary</option>
+              <option value="lightly-active">Lightly Active</option>
+              <option value="moderately-active">Moderately Active</option>
+              <option value="very-active">Very Active</option>
+              <option value="extra-active">Extra Active</option>
+            </select>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#9CA3AF"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2"
+            >
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </div>
         </div>
       </div>
     </div>

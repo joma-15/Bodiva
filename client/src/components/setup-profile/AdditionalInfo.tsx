@@ -35,11 +35,11 @@ export default function AdditionalInfo({
           maxLength={maxLength}
           rows={3}
           placeholder="Tell us anything else (e.g. fitness experience, injuries, or specific preferences)..."
-          className="w-full resize-none rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800 placeholder-gray-400 outline-none focus:border-[#1a1a2e] transition-colors"
+          className="w-full resize-none rounded-xl border border-gray-200 bg-white px-3.5 pt-3 pb-8 sm:px-4 text-sm text-gray-800 placeholder-gray-400 outline-none focus:border-[#1a1a2e] transition-colors"
         />
 
         {/* Character counter */}
-        <span className="absolute bottom-3 right-4 text-xs text-gray-400">
+        <span className="absolute bottom-2.5 right-3.5 text-xs text-gray-400">
           {value.length} / {maxLength}
         </span>
       </div>

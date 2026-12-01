@@ -2,21 +2,23 @@ import HeroSection from "../components/hero/HeroSection";
 import SetupProfileForm from "../components/setup-profile/SetupProfileForm";
 
 /**
- * Setup Profile page – two-panel layout:
- *   Left:  Hero section (image + motivational text)
- *   Right: Profile form
+ * Setup Profile page – responsive unified card:
+ *   Mobile/Tablet: Hero banner stacked above the form
+ *   Desktop (lg+): Two-panel split with Hero on the left and Form on the right
  */
 export default function SetupProfilePage() {
   return (
-    <div className="flex gap-6 p-6 min-h-[calc(100vh-4rem)]">
-      {/* ── Left panel: Hero ── */}
-      <div className="hidden lg:block lg:w-2/5 xl:w-[38%]">
-        <HeroSection />
-      </div>
+    <div className="p-3 sm:p-5 min-h-[calc(100vh-4rem)]">
+      <div className="flex flex-col gap-5 rounded-2xl border border-gray-100 bg-white p-3 shadow-[0_4px_24px_rgba(0,0,0,0.03)] sm:rounded-3xl sm:p-4 lg:flex-row lg:gap-6 lg:min-h-[calc(100vh-6.5rem)]">
+        {/* ── Hero panel (top banner on mobile/tablet, left panel on desktop) ── */}
+        <div className="w-full lg:w-2/5 xl:w-[39%]">
+          <HeroSection />
+        </div>
 
-      {/* ── Right panel: Form ── */}
-      <div className="w-full lg:w-3/5 xl:w-[62%] overflow-y-auto max-h-[calc(100vh-5rem)] pr-2">
-        <SetupProfileForm />
+        {/* ── Form panel ── */}
+        <div className="w-full px-1 py-1 sm:px-2 sm:py-2 lg:w-3/5 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto xl:w-[61%]">
+          <SetupProfileForm />
+        </div>
       </div>
     </div>
   );

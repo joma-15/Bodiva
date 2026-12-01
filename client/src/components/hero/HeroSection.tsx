@@ -1,77 +1,102 @@
+import mainBodyImg from "../../assets/main body .png";
+
 /**
- * Left-side hero panel for the Setup Profile page.
- * Shows a motivational heading, subtitle, and feature highlights.
- * Image placeholder is included — swap the gray area for a real image later.
+ * Hero panel for the Setup Profile page.
+ * Adapts from a compact horizontal banner on mobile/tablet to a full-height
+ * left panel on desktop, with diagonal accents and a bottom white fade.
  */
 export default function HeroSection() {
   return (
-    <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-b from-gray-100 to-gray-200 p-8 min-h-[calc(100vh-6rem)]">
-      {/* ── Image placeholder ── */}
-      {/* Replace this div with an <img> tag pointing to your hero image */}
-      <div className="absolute inset-0 z-0">
-        {/* Space reserved for image – add your image here later */}
-        <div className="h-full w-full bg-gradient-to-br from-gray-200 via-gray-300 to-gray-400 opacity-60" />
+    <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-b from-[#f8f9fc] via-[#f1f3f8] to-[#f9fafc] p-5 sm:p-7 min-h-[280px] sm:min-h-[320px] lg:min-h-[calc(100vh-7.5rem)] h-full">
+      {/* ── Subtle diagonal background stripes ── */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 opacity-70 bg-[repeating-linear-gradient(-45deg,transparent,transparent_70px,rgba(226,230,243,0.45)_70px,rgba(226,230,243,0.45)_116px)]"
+      />
+
+      {/* ── Soft top-left light gradient for headline contrast ── */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-br from-white/85 via-white/30 to-transparent"
+      />
+
+      {/* ── Main body image ── */}
+      <div className="pointer-events-none absolute right-0 bottom-0 z-10 flex h-[92%] w-[58%] items-end justify-end overflow-hidden sm:w-[48%] lg:inset-x-0 lg:h-[84%] lg:w-full">
+        <img
+          src={mainBodyImg}
+          alt="Athletic physique"
+          className="h-full w-full select-none object-contain object-bottom translate-x-2 sm:translate-x-3 lg:translate-x-4 lg:scale-[1.03]"
+        />
       </div>
 
+      {/* ── Bottom white fade gradient behind feature highlights ── */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 sm:h-32 lg:h-44 bg-gradient-to-t from-[#fafbfd] via-[#fafbfd]/85 via-45% to-transparent"
+      />
+
       {/* ── Text content ── */}
-      <div className="relative z-10 mt-8">
-        <h1 className="text-4xl font-bold leading-tight text-gray-900 lg:text-5xl">
+      <div className="relative z-30 mt-1 sm:mt-3 lg:mt-6">
+        <h1 className="text-[26px] font-bold leading-[1.12] tracking-tight text-[#11131a] sm:text-3xl lg:text-4xl xl:text-[42px]">
           Tell us about
           <br />
           yourself
         </h1>
 
-        <p className="mt-4 max-w-xs text-sm text-gray-600">
+        <p className="mt-2.5 max-w-[185px] text-xs leading-relaxed text-gray-500 sm:mt-3 sm:max-w-[230px] sm:text-sm">
           Help us understand your current body and goals.
         </p>
 
-        {/* Decorative line */}
-        <div className="mt-6 h-1 w-12 rounded-full bg-gray-900" />
+        {/* Decorative divider */}
+        <div className="mt-4 h-[3px] w-9 rounded-full bg-[#11131a] sm:mt-5 sm:w-10" />
       </div>
 
       {/* ── Feature highlights ── */}
-      <div className="relative z-10 flex items-center gap-8 mt-auto pt-8">
+      <div className="relative z-30 mt-auto grid grid-cols-3 gap-2 pt-8 sm:pt-10 lg:pt-8">
         <FeatureItem
           icon={
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <path d="M12 16v-4M12 8h.01" />
+            <svg width="20" height="20" className="sm:h-[22px] sm:w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="6" y="6" width="12" height="12" rx="2" />
+              <rect x="9.5" y="9.5" width="5" height="5" rx="0.5" />
+              <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
             </svg>
           }
-          label="AI Analysis"
+          label={"AI\nAnalysis"}
         />
         <FeatureItem
           icon={
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="16" y1="13" x2="8" y2="13" />
-              <line x1="16" y1="17" x2="8" y2="17" />
+            <svg width="20" height="20" className="sm:h-[22px] sm:w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <circle cx="12" cy="12" r="5" />
+              <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+              <path d="M19 5l-5.5 5.5" />
             </svg>
           }
-          label="Personalized Plan"
+          label={"Personalized\nPlan"}
         />
         <FeatureItem
           icon={
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            <svg width="20" height="20" className="sm:h-[22px] sm:w-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 20v-5M9 20v-8M14 20v-6M19 20V9" />
+              <path d="M4 11l5-4 4 3 6-6" />
+              <polyline points="15 4 19 4 19 8" />
             </svg>
           }
-          label="Track Progress"
+          label={"Track\nProgress"}
         />
       </div>
     </div>
   );
 }
 
-/** A single feature highlight with icon + label. */
+/** A single feature highlight with icon + centered multi-line label. */
 function FeatureItem({ icon, label }: { icon: React.ReactNode; label: string }) {
   return (
-    <div className="flex flex-col items-center gap-2 text-gray-800">
-      <div className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-300">
-        {icon}
-      </div>
-      <span className="text-xs font-medium text-center">{label}</span>
+    <div className="flex flex-col items-center gap-1 text-[#11131a] sm:gap-1.5">
+      <div className="flex h-7 w-7 items-center justify-center sm:h-8 sm:w-8">{icon}</div>
+      <span className="whitespace-pre-line text-center text-[10px] font-semibold leading-tight sm:text-[11px]">
+        {label}
+      </span>
     </div>
   );
 }

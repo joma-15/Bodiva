@@ -9,6 +9,11 @@ const NAV_ITEMS = [
   { label: "Settings", icon: "settings", active: false },
 ];
 
+interface SidebarProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
 /** Icon mapping – inline SVGs keep the sidebar self-contained. */
 function NavIcon({ name, active }: { name: string; active: boolean }) {
   const color = active ? "currentColor" : "#6B7280";
@@ -58,38 +63,69 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
   }
 }
 
-export default function Sidebar() {
+export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
-    <aside className="fixed left-0 top-0 z-30 flex h-screen w-56 flex-col bg-white border-r border-gray-100">
-      {/* ── Logo ── */}
-      <div className="flex items-center gap-2 px-5 pt-6 pb-8">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1a1a2e] text-white font-bold text-lg">
-          B
-        </div>
-        <span className="text-xl font-bold text-gray-900">Bodiva</span>
-      </div>
+    <>
+      {/* ── Mobile backdrop ── */}
+      {isOpen && (
+        <div
+          aria-hidden="true"
+          onClick={onClose}
+          className="fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px] lg:hidden"
+        />
+      )}
 
-      {/* ── Navigation ── */}
-      <nav className="flex-1 px-3 space-y-1">
-        {NAV_ITEMS.map((item) => (
+      <aside
+        className={`fixed left-0 top-0 z-40 flex h-screen w-64 lg:w-56 flex-col bg-white border-r border-gray-100 transition-transform duration-200 ease-out lg:translate-x-0 ${
+          isOpen ? "translate-x-0 shadow-xl" : "-translate-x-full"
+        }`}
+      >
+        {/* ── Logo & mobile close button ── */}
+        <div className="flex items-center justify-between px-5 pt-6 pb-8">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1a1a2e] text-white font-bold text-lg">
+              B
+            </div>
+            <span className="text-xl font-bold text-gray-900">Bodiva</span>
+          </div>
+
           <button
-            key={item.label}
-            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-              item.active
-                ? "bg-[#1a1a2e] text-white"
-                : "text-gray-500 hover:bg-gray-50 hover:text-gray-700"
-            }`}
+            type="button"
+            onClick={onClose}
+            aria-label="Close navigation menu"
+            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 lg:hidden"
           >
-            <NavIcon name={item.icon} active={item.active} />
-            {item.label}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
           </button>
-        ))}
-      </nav>
+        </div>
 
-      {/* ── Upgrade Card ── */}
-      <div className="p-4">
-        <UpgradeCard />
-      </div>
-    </aside>
+        {/* ── Navigation ── */}
+        <nav className="flex-1 overflow-y-auto px-3 space-y-1">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={onClose}
+              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+                item.active
+                  ? "bg-[#1a1a2e] text-white"
+                  : "text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+              }`}
+            >
+              <NavIcon name={item.icon} active={item.active} />
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        {/* ── Upgrade Card ── */}
+        <div className="p-4">
+          <UpgradeCard />
+        </div>
+      </aside>
+    </>
   );
 }

@@ -42,7 +42,7 @@ export default function GoalSelector({ value, onChange }: GoalSelectorProps) {
       </div>
 
       {/* Goal cards */}
-      <div className="grid grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-3 xl:grid-cols-5 sm:gap-3">
         {GOALS.map((goal) => {
           const selected = value === goal.id;
           return (
@@ -50,7 +50,7 @@ export default function GoalSelector({ value, onChange }: GoalSelectorProps) {
               key={goal.id}
               type="button"
               onClick={() => onChange(goal.id)}
-              className={`relative flex flex-col items-center gap-2 rounded-xl border-2 p-3 transition-all ${
+              className={`relative flex flex-col items-center gap-2 rounded-xl border-2 p-2.5 sm:p-3 transition-all ${
                 selected
                   ? "border-[#1a1a2e] bg-white shadow-sm"
                   : "border-gray-200 bg-white hover:border-gray-300"
@@ -66,15 +66,15 @@ export default function GoalSelector({ value, onChange }: GoalSelectorProps) {
               )}
 
               {/* Image placeholder – swap with real body-type images later */}
-              <div className="h-20 w-full rounded-lg bg-gray-100 flex items-center justify-center">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <div className="h-16 sm:h-20 w-full rounded-lg bg-gray-100 flex items-center justify-center">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
                   <circle cx="8.5" cy="8.5" r="1.5" />
                   <polyline points="21 15 16 10 5 21" />
                 </svg>
               </div>
 
-              <span className={`text-xs font-medium ${selected ? "text-gray-900" : "text-gray-500"}`}>
+              <span className={`text-center text-xs font-medium ${selected ? "text-gray-900" : "text-gray-500"}`}>
                 {goal.label}
               </span>
             </button>
