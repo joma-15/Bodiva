@@ -1,0 +1,5 @@
+client/dist/
+server/.venv/
+server/.env
+__pycache__/
+*.py[cod]
