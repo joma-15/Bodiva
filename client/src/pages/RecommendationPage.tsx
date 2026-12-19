@@ -1,3 +1,5 @@
+import { useRef, useState } from "react";
+
 export interface Exercise {
   name: string;
   sets: string;
@@ -14,6 +16,7 @@ export interface Recommendation {
     progression: string;
   };
   nutritionPlan: {
+    dailyTargets?: { calories?: string; protein?: string; carbs?: string; fats?: string; water?: string };
     calorieGuidance: string;
     proteinGuidance: string;
     habits: string[];
@@ -28,49 +31,110 @@ interface RecommendationPageProps {
   onStartOver: () => void;
 }
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-lg font-bold tracking-tight text-[#1a1a2e]">{children}</h2>;
+function valueOrFallback(value: string | undefined, source: string, fallback = "Personalized") {
+  if (value?.trim()) return value.trim();
+  const match = source.match(/\b\d[\d,.]*(?:\s*(?:kcal|calories?|g|lit(?:er|re)?s?|l))\b/i);
+  return match?.[0] ?? fallback;
+}
+
+function WorkoutIllustration() {
+  return (
+    <div className="relative flex min-h-56 items-end justify-center overflow-hidden rounded-2xl bg-[linear-gradient(135deg,#f0f1fa,#fafaff_45%,#eceef8)] p-5 sm:min-h-72">
+      <div className="absolute -right-10 -top-12 h-48 w-48 rounded-full bg-white/50" />
+      <svg className="relative h-44 w-36 text-[#aeb2ca] sm:h-52" viewBox="0 0 160 230" fill="none" aria-hidden="true">
+        <circle cx="96" cy="34" r="19" fill="currentColor" opacity=".85" />
+        <path d="M83 56c18-8 36-2 43 18l9 34-18 6-12-28-13 20 2 48-28 2-3-53 20-28Z" fill="currentColor" opacity=".9" />
+        <path d="m66 101-20 31 18 8 22-29M92 151l-28 53 18 8 34-52M108 152l28 44-16 11-35-43" stroke="currentColor" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="m128 71 22-17M134 80l18-13" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
+      </svg>
+    </div>
+  );
+}
+
+function Metric({ icon, value, label, light = false }: { icon: string; value: string; label: string; light?: boolean }) {
+  return (
+    <div className={`min-w-0 text-center ${light ? "rounded-2xl bg-[#f6f6fb] px-3 py-4" : "flex-1"}`}>
+      <div className="text-xl" aria-hidden="true">{icon}</div>
+      <p className={`mt-1 truncate text-xl font-extrabold tracking-tight ${light ? "text-[#17172c]" : "text-white"}`}>{value}</p>
+      <p className={`text-xs font-medium ${light ? "text-gray-500" : "text-[#c6c7da]"}`}>{label}</p>
+    </div>
+  );
+}
+
+function SectionHeading({ icon, children }: { icon: string; children: React.ReactNode }) {
+  return <h2 className="flex items-center gap-3 text-lg font-bold tracking-tight text-[#19192e]"><span className="text-2xl" aria-hidden="true">{icon}</span>{children}</h2>;
 }
 
 export default function RecommendationPage({ plan, onStartOver }: RecommendationPageProps) {
-  return (
-    <main className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">
-      <section className="rounded-3xl bg-[#1a1a2e] px-6 py-8 text-white shadow-sm sm:px-10 sm:py-10">
-        <p className="mb-3 text-sm font-semibold uppercase tracking-[0.16em] text-[#aee6c3]">Your personalized starting point</p>
-        <h1 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">{plan.headline}</h1>
-        <p className="mt-4 max-w-3xl leading-7 text-gray-200">{plan.summary}</p>
-        <button onClick={onStartOver} className="mt-6 rounded-xl border border-white/30 px-4 py-2 text-sm font-semibold transition hover:bg-white/10">Update my profile</button>
-      </section>
+  const workoutRef = useRef<HTMLElement>(null);
+  const [activeSessionIndex, setActiveSessionIndex] = useState(0);
+  const sessions = plan.workoutPlan.sessions || [];
+  const activeSession = sessions[activeSessionIndex] ?? sessions[0];
+  const targets = plan.nutritionPlan.dailyTargets;
+  const calories = valueOrFallback(targets?.calories, plan.nutritionPlan.calorieGuidance);
+  const protein = valueOrFallback(targets?.protein, plan.nutritionPlan.proteinGuidance);
+  const carbs = valueOrFallback(targets?.carbs, "");
+  const fats = valueOrFallback(targets?.fats, "");
+  const water = valueOrFallback(targets?.water, "", "Set a daily goal");
+  const metrics = [
+    { icon: "🔥", value: calories, label: "Calories" },
+    { icon: "🥩", value: protein, label: "Protein" },
+    { icon: "🌾", value: carbs, label: "Carbs" },
+    { icon: "💧", value: fats, label: "Fats" },
+  ];
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm lg:col-span-2 sm:p-6">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <SectionTitle>Workout plan</SectionTitle>
-            <span className="rounded-full bg-[#e9f8ee] px-3 py-1 text-xs font-semibold text-[#267447]">{plan.workoutPlan.frequency}</span>
+  const showWorkout = () => workoutRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const nextSession = () => setActiveSessionIndex((index) => sessions.length ? (index + 1) % sessions.length : 0);
+
+  return (
+    <main className="min-h-[calc(100vh-4rem)] bg-[linear-gradient(135deg,#fafaff_0%,#f5f4fc_45%,#ffffff_100%)] px-4 py-6 sm:px-6 lg:px-10 lg:py-7">
+      <div className="mx-auto max-w-[1360px]">
+        <section className="grid items-center gap-6 lg:grid-cols-[.95fr_1.6fr] lg:gap-10">
+          <div className="px-1 py-2 sm:px-4">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#c8f6dd] px-4 py-2 text-sm font-semibold text-[#173a2d]"><span aria-hidden="true">✦</span>Your Personalized Plan</span>
+            <h1 className="mt-5 max-w-xl text-4xl font-extrabold leading-[1.08] tracking-[-0.045em] text-[#17172c] sm:text-5xl">{plan.headline || "Your Fitness Journey Starts Here"}</h1>
+            <p className="mt-4 max-w-xl text-base leading-6 text-[#5d5e75]">{plan.summary}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button onClick={showWorkout} className="inline-flex items-center gap-2 rounded-xl bg-[#1c1b33] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-[#1c1b33]/15 transition hover:bg-[#30304f]"><span aria-hidden="true">▶</span>Start Today</button>
+              <button onClick={onStartOver} className="rounded-xl border border-[#d9dae8] bg-white px-5 py-3 text-sm font-semibold text-[#34354d] transition hover:border-[#aeb0c6]">Update profile</button>
+            </div>
           </div>
-          <div className="mt-5 space-y-4">
-            {plan.workoutPlan.sessions.map((session, index) => (
-              <article key={`${session.day}-${index}`} className="rounded-xl border border-gray-100 bg-gray-50/70 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div><p className="text-xs font-bold uppercase tracking-wider text-gray-400">{session.day}</p><h3 className="font-semibold text-gray-900">{session.focus}</h3></div>
-                  <span className="text-sm text-gray-500">{session.duration}</span>
-                </div>
-                <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[440px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-gray-400"><tr><th className="pb-2">Exercise</th><th className="pb-2">Sets</th><th className="pb-2">Reps</th><th className="pb-2">Coach note</th></tr></thead><tbody className="text-gray-700">{session.exercises.map((exercise, exerciseIndex) => <tr key={`${exercise.name}-${exerciseIndex}`} className="border-t border-gray-200"><td className="py-2 font-medium text-gray-900">{exercise.name}</td><td className="py-2">{exercise.sets}</td><td className="py-2">{exercise.reps}</td><td className="py-2 text-gray-500">{exercise.note}</td></tr>)}</tbody></table></div>
-              </article>
-            ))}
-          </div>
-          <p className="mt-5 rounded-xl bg-[#f5f7ff] px-4 py-3 text-sm leading-6 text-[#34345c]"><span className="font-semibold">Progression: </span>{plan.workoutPlan.progression}</p>
+
+          <section className="overflow-hidden rounded-[28px] bg-[linear-gradient(135deg,#1b1b34,#292742_55%,#1e1d36)] px-5 py-6 text-white shadow-xl shadow-[#21203f]/10 sm:px-8 sm:py-7">
+            <div className="flex items-center gap-4">
+              <div className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-[28px] border-[5px] border-[#8585a7] bg-[#292843] text-center"><span className="text-xl font-bold">Lv. 1</span><span className="mt-0.5 text-base" aria-hidden="true">⭐</span></div>
+              <div className="min-w-0 flex-1"><p className="text-lg font-bold">Your starting point</p><p className="mt-0.5 text-sm text-[#c5c5d8]">Built around your goals</p><div className="mt-3 h-3 overflow-hidden rounded-full bg-[#55546e]"><div className="h-full w-[8%] rounded-full bg-[#b5b3d0]" /></div></div>
+            </div>
+            <div className="mt-7 grid grid-cols-2 gap-y-5 border-t border-white/15 pt-6 sm:grid-cols-4 sm:gap-3">
+              {metrics.map((metric) => <Metric key={metric.label} {...metric} />)}
+            </div>
+          </section>
         </section>
 
-        <aside className="space-y-6">
-          <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"><SectionTitle>Nutrition focus</SectionTitle><p className="mt-4 text-sm leading-6 text-gray-600">{plan.nutritionPlan.calorieGuidance}</p><p className="mt-3 rounded-xl bg-[#e9f8ee] p-3 text-sm font-medium leading-6 text-[#267447]">{plan.nutritionPlan.proteinGuidance}</p><ul className="mt-4 space-y-2">{plan.nutritionPlan.habits.map((habit, index) => <li key={index} className="flex gap-2 text-sm leading-6 text-gray-700"><span className="text-[#32935a]">✓</span>{habit}</li>)}</ul></section>
-          <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"><SectionTitle>Sample day</SectionTitle><dl className="mt-4 space-y-3">{plan.nutritionPlan.sampleDay.map((meal, index) => <div key={`${meal.meal}-${index}`}><dt className="text-xs font-bold uppercase tracking-wide text-gray-400">{meal.meal}</dt><dd className="mt-1 text-sm leading-5 text-gray-700">{meal.idea}</dd></div>)}</dl></section>
-        </aside>
-      </div>
+        <div className="mt-8 grid gap-6 xl:grid-cols-[1.17fr_1fr]">
+          <section ref={workoutRef} className="rounded-[28px] bg-white p-5 shadow-[0_12px_35px_rgba(36,35,67,0.08)] sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3"><SectionHeading icon="🏋️">Your Workout Plan</SectionHeading><div className="flex gap-2"><span className="rounded-full bg-[#f3f3fa] px-3 py-1.5 text-xs font-semibold text-[#42435d]">◷ {activeSession?.duration || "Your pace"}</span><span className="rounded-full bg-[#dff8ea] px-3 py-1.5 text-xs font-semibold text-[#28784e]">● {plan.workoutPlan.frequency}</span></div></div>
+            {activeSession ? (
+              <div className="mt-6 grid gap-5 md:grid-cols-[minmax(180px,.72fr)_1fr]">
+                <WorkoutIllustration />
+                <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#8e8fa5]">{activeSession.day}</p><h3 className="mt-1 text-2xl font-extrabold tracking-tight text-[#18182d]">{activeSession.focus}</h3><p className="mt-2 text-sm leading-6 text-[#696a80]">{plan.workoutPlan.progression}</p>
+                  <div className="mt-4 divide-y divide-[#ececf3]">{activeSession.exercises.slice(0, 5).map((exercise, index) => <div key={`${exercise.name}-${index}`} className="flex items-center gap-3 py-3"><span className="h-5 w-5 shrink-0 rounded-full border-2 border-[#afb1c4]" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-[#23233a]">{exercise.name}</p>{exercise.note && <p className="truncate text-xs text-[#85869a]">{exercise.note}</p>}</div><span className="shrink-0 rounded-full bg-[#f0f0f6] px-3 py-1 text-xs font-bold text-[#34354b]">{exercise.sets} × {exercise.reps}</span></div>)}</div>
+                  <button onClick={nextSession} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1c1b33] py-3 text-sm font-semibold text-white transition hover:bg-[#30304f]"><span aria-hidden="true">▶</span>{sessions.length > 1 ? "Start Workout / Next Session" : "Start Workout"}</button>
+                </div>
+              </div>
+            ) : <p className="mt-6 rounded-xl bg-[#f7f7fb] p-4 text-sm text-[#68697d]">Your workout sessions will appear here when your plan is ready.</p>}
+          </section>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"><SectionTitle>Recovery</SectionTitle><ul className="mt-4 grid gap-2 sm:grid-cols-2">{plan.recoveryTips.map((tip, index) => <li key={index} className="rounded-xl bg-gray-50 px-3 py-2 text-sm text-gray-700">{tip}</li>)}</ul></section>
-        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5"><h2 className="text-lg font-bold text-amber-950">Keep it safe</h2><p className="mt-2 text-sm leading-6 text-amber-900">{plan.safetyNote || "This plan is general wellness guidance, not medical advice. Stop if something hurts and consult a qualified professional for health concerns."}</p></section>
+          <div className="grid gap-6">
+            <section className="rounded-[28px] bg-white p-5 shadow-[0_12px_35px_rgba(36,35,67,0.08)] sm:p-7"><SectionHeading icon="🍴">Your Nutrition Goals</SectionHeading><div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">{metrics.map((metric) => <Metric key={metric.label} {...metric} light />)}</div><div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl bg-[#f7f7fc] px-3 py-3"><span className="text-2xl" aria-hidden="true">💧</span><div className="min-w-36 flex-1"><p className="text-sm font-bold text-[#34354c]">Water intake</p><p className="text-xs text-[#77788e]">{water}</p><div className="mt-2 h-2 overflow-hidden rounded-full bg-[#e1e2eb]"><div className="h-full w-[10%] rounded-full bg-[#8cbbff]" /></div></div><span className="rounded-lg bg-[#1d1c34] px-3 py-2 text-xs font-semibold text-white">Today’s goal</span></div><p className="mt-4 text-sm leading-6 text-[#64657a]">{plan.nutritionPlan.calorieGuidance}</p></section>
+
+            <section className="rounded-[28px] bg-white p-5 shadow-[0_12px_35px_rgba(36,35,67,0.08)] sm:p-7"><div className="flex items-center justify-between gap-3"><SectionHeading icon="📈">Your Weekly Rhythm</SectionHeading><span className="rounded-full border border-[#e5e5ee] px-3 py-1.5 text-xs font-semibold text-[#56576b]">This week</span></div><p className="mt-2 text-sm text-[#77788d]">{plan.workoutPlan.frequency} · follow your plan at a sustainable pace</p><div className="mt-5 grid grid-cols-7 items-end gap-2 border-b border-[#ececf3] pb-2">{[32, 46, 57, 67, 74, 83, 92].map((height, index) => <div key={index} className="flex h-24 flex-col items-center justify-end"><div className="w-full max-w-9 rounded-t-lg bg-[linear-gradient(180deg,#a7efd0,#5ac58d)]" style={{ height: `${height}%` }} /><span className="mt-2 text-[10px] font-semibold text-[#727388]">{["M", "T", "W", "T", "F", "S", "S"][index]}</span></div>)}</div></section>
+          </div>
+        </div>
+
+        <section className="mt-6 flex flex-col gap-4 rounded-[26px] bg-[linear-gradient(110deg,#201f38,#343150)] px-5 py-5 text-white shadow-xl shadow-[#21203f]/10 sm:flex-row sm:items-center sm:px-7"><span className="text-4xl" aria-hidden="true">🏆</span><div className="flex-1"><h2 className="font-bold">Daily Quest</h2><p className="mt-1 text-sm text-[#d5d5e2]">Complete {activeSession?.day || "your first workout"} to build momentum.</p></div><span className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold">0 / 1</span></section>
+
+        <section className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950"><span className="font-bold">Keep it safe. </span>{plan.safetyNote || "This plan is general wellness guidance, not medical advice. Stop if something hurts and consult a qualified professional for health concerns."}</section>
       </div>
     </main>
   );

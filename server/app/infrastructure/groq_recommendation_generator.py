@@ -85,8 +85,8 @@ Return ONLY valid JSON using exactly this shape:
   "headline": "short encouraging plan title",
   "summary": "2-3 sentences",
   "workoutPlan": {"frequency": "", "sessions": [{"day": "Day 1", "focus": "", "duration": "", "exercises": [{"name": "", "sets": "", "reps": "", "note": ""}]}], "progression": ""},
-  "nutritionPlan": {"calorieGuidance": "non-prescriptive general guidance", "proteinGuidance": "", "habits": [""], "sampleDay": [{"meal": "", "idea": ""}]},
+  "nutritionPlan": {"dailyTargets": {"calories": "", "protein": "", "carbs": "", "fats": "", "water": ""}, "calorieGuidance": "non-prescriptive general guidance", "proteinGuidance": "", "habits": [""], "sampleDay": [{"meal": "", "idea": ""}]},
   "recoveryTips": [""],
   "safetyNote": ""
 }
-Include 3-5 sessions, 3-5 exercises per session, 3-5 habits, and 3-5 sample-day meals. Use plain language. Never invent medical facts."""
+Include dailyTargets as practical approximate daily targets with units (for example, "2,200 kcal", "140 g", "2.5 L"), 3-5 sessions, 3-5 exercises per session, 3-5 habits, and 3-5 sample-day meals. Use plain language. Never invent medical facts."""
