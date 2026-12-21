@@ -9,8 +9,9 @@ import type { Recommendation } from "./RecommendationPage";
 interface SetupProfilePageProps {
   onRecommendationReady: (plan: Recommendation, profile: SetupProfile) => void;
   onOpenSetup: () => void;
-  onViewPlan?: () => void;
   hasPlan: boolean;
+  plan?: Recommendation | null;
+  profile?: SetupProfile | null;
   onNavigate: (key: NavKey) => void;
   initialProfile?: SetupProfile | null;
 }
@@ -23,8 +24,9 @@ interface SetupProfilePageProps {
 export default function SetupProfilePage({
   onRecommendationReady,
   onOpenSetup,
-  onViewPlan,
   hasPlan,
+  plan,
+  profile,
   onNavigate,
   initialProfile,
 }: SetupProfilePageProps) {
@@ -32,10 +34,11 @@ export default function SetupProfilePage({
     <AppFrame
       activeNav="setup"
       hasPlan={hasPlan}
+      plan={plan}
+      profile={profile}
       breadcrumbs={{ parent: "Personalize", current: "Setup Profile" }}
       onNavigate={onNavigate}
       onOpenSetup={onOpenSetup}
-      onViewPlan={hasPlan ? onViewPlan : undefined}
     >
       {() => (
         <main className="dashboard-main setup-main" id="setup-profile">

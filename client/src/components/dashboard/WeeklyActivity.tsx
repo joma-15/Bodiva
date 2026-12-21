@@ -1,50 +1,64 @@
 import { useState } from "react";
 import { TrendingUp } from "lucide-react";
+import { buildWeeklySchedule } from "../../lib/planView";
+import type { Recommendation } from "../../pages/RecommendationPage";
 
-type WeekRange = "this" | "last";
+type ChartMetric = "minutes" | "sessions";
 
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const MAX_CALORIES = 1000;
-
-const WEEKS: Record<
-  WeekRange,
-  {
-    label: string;
-    values: number[];
-    total: number;
-    delta: string;
-    compare: string;
-  }
-> = {
-  this: {
-    label: "This week",
-    values: [420, 610, 520, 780, 640, 980, 770],
-    total: 4720,
-    delta: "11.3%",
-    compare: "vs last week",
-  },
-  last: {
-    label: "Last week",
-    values: [380, 540, 470, 690, 600, 870, 690],
-    total: 4240,
-    delta: "6.8%",
-    compare: "vs prior week",
-  },
-};
+const METRICS: {
+  key: ChartMetric;
+  label: string;
+  unit: string;
+  legend: string;
+}[] = [
+  { key: "minutes", label: "Minutes", unit: "min / week", legend: "Planned minutes" },
+  { key: "sessions", label: "Sessions", unit: "sessions", legend: "Planned sessions" },
+];
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("en-US").format(value);
 }
 
-export default function WeeklyActivity() {
-  const [range, setRange] = useState<WeekRange>("this");
-  const dataset = WEEKS[range];
-  const todayIndex = (new Date().getDay() + 6) % 7;
-  const average = Math.round(dataset.total / DAYS.length);
+function scaleTopFor(value: number, metric: ChartMetric) {
+  if (value <= 0) return 1;
+  if (metric === "sessions") return Math.max(1, value);
 
-  const chartLabel = `${dataset.label} calories burned. ${DAYS.map(
-    (day, index) => `${day}: ${dataset.values[index]} calories`,
-  ).join(", ")}.`;
+  const step = value <= 30 ? 5 : value <= 120 ? 15 : value <= 300 ? 30 : 60;
+  const unit = step * 4;
+  return Math.ceil(value / unit) * unit;
+}
+
+interface WeeklyActivityProps {
+  plan: Recommendation;
+}
+
+export default function WeeklyActivity({ plan }: WeeklyActivityProps) {
+  const [metric, setMetric] = useState<ChartMetric>("minutes");
+  const schedule = buildWeeklySchedule(plan);
+  const todayIndex = (new Date().getDay() + 6) % 7;
+  const activeMetric = METRICS.find((item) => item.key === metric) ?? METRICS[0];
+
+  const values =
+    metric === "minutes"
+      ? schedule.map((day) => day.minutes)
+      : schedule.map((day) => day.sessions);
+  const total = values.reduce((sum, value) => sum + value, 0);
+  const maxValue = Math.max(...values, 0);
+  const scaleTop = scaleTopFor(maxValue, metric);
+  const scaleTicks = [1, 0.75, 0.5, 0.25, 0].map((ratio) => {
+    const tick = scaleTop * ratio;
+    if (metric === "minutes") return formatNumber(Math.round(tick));
+    return Number.isInteger(tick) ? String(tick) : tick.toFixed(1);
+  });
+  const activeDays = schedule.filter((day) => day.sessions > 0).length;
+
+  const chartLabel = `${activeMetric.legend} for the week from your AI plan. ${schedule
+    .map((day) =>
+      metric === "minutes"
+        ? `${day.day}: ${day.minutes} minutes`
+        : `${day.day}: ${day.sessions} sessions`,
+    )
+    .join(", ")}.`;
 
   return (
     <section
@@ -55,19 +69,19 @@ export default function WeeklyActivity() {
       <div className="card-head">
         <div>
           <h2 id="weekly-activity-title">Weekly activity</h2>
-          <p>Your calorie burn, day by day</p>
+          <p>Your AI plan, day by day</p>
         </div>
 
-        <div className="segmented" role="group" aria-label="Chart period">
-          {(Object.keys(WEEKS) as WeekRange[]).map((key) => (
+        <div className="segmented" role="group" aria-label="Chart metric">
+          {METRICS.map((item) => (
             <button
-              key={key}
+              key={item.key}
               type="button"
-              className={range === key ? "is-active" : ""}
-              onClick={() => setRange(key)}
-              aria-pressed={range === key}
+              className={metric === item.key ? "is-active" : ""}
+              onClick={() => setMetric(item.key)}
+              aria-pressed={metric === item.key}
             >
-              {WEEKS[key].label}
+              {item.label}
             </button>
           ))}
         </div>
@@ -75,45 +89,51 @@ export default function WeeklyActivity() {
 
       <div className="chart-summary">
         <p className="chart-total">
-          {formatNumber(dataset.total)}
-          <small>kcal</small>
+          {formatNumber(total)}
+          <small>{activeMetric.unit}</small>
         </p>
         <span className="chart-delta">
           <TrendingUp size={13} aria-hidden="true" />
-          {dataset.delta}
-          <span>{dataset.compare}</span>
+          {plan.workoutPlan.frequency}
+          <span>from your AI plan</span>
         </span>
       </div>
 
       <div className="chart" role="img" aria-label={chartLabel}>
         <div className="chart__scale" aria-hidden="true">
-          <span>1k</span>
-          <span>750</span>
-          <span>500</span>
-          <span>250</span>
-          <span>0</span>
+          {scaleTicks.map((tick, index) => (
+            <span key={index}>{tick}</span>
+          ))}
         </div>
 
         <div className="chart__plot" aria-hidden="true">
           <div className="chart__grid" />
           <div className="chart__cols">
-            {DAYS.map((day, index) => {
-              const value = dataset.values[index];
-              const height = Math.max((value / MAX_CALORIES) * 100, 5);
-              const isToday = range === "this" && index === todayIndex;
+            {schedule.map((day, index) => {
+              const value = values[index];
+              const height =
+                value <= 0 ? 0 : Math.max((value / scaleTop) * 100, 6);
+              const isToday = index === todayIndex;
+              const tooltip =
+                metric === "minutes"
+                  ? `${formatNumber(value)} min`
+                  : `${value} ${value === 1 ? "session" : "sessions"}`;
 
               return (
                 <div
-                  key={day}
+                  key={day.day}
                   className={`chart__col${isToday ? " is-today" : ""}`}
-                  title={`${day}: ${value} kcal`}
+                  title={`${day.day}: ${tooltip}`}
                 >
                   <div className="chart__bar-area">
-                    <div className="chart__bar" style={{ height: `${height}%` }}>
-                      <span className="chart__tooltip">{formatNumber(value)} kcal</span>
+                    <div
+                      className={`chart__bar${value <= 0 ? " is-empty" : ""}`}
+                      style={{ height: `${height}%` }}
+                    >
+                      <span className="chart__tooltip">{tooltip}</span>
                     </div>
                   </div>
-                  <span className="chart__label">{day}</span>
+                  <span className="chart__label">{day.day}</span>
                 </div>
               );
             })}
@@ -124,10 +144,18 @@ export default function WeeklyActivity() {
       <div className="chart-foot">
         <span className="chart-foot__legend">
           <i aria-hidden="true" />
-          Calories burned
+          {activeMetric.legend}
         </span>
         <span>
-          Daily average <strong>{average} kcal</strong>
+          {metric === "minutes" ? (
+            <>
+              Daily average <strong>{Math.round(total / 7)} min</strong>
+            </>
+          ) : (
+            <>
+              Active days <strong>{activeDays} of 7</strong>
+            </>
+          )}
         </span>
       </div>
     </section>

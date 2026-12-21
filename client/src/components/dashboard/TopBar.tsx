@@ -2,13 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   ChevronRight,
-  Dumbbell,
   Droplets,
+  Dumbbell,
   Menu,
   Search,
   TrendingUp,
   type LucideIcon,
 } from "lucide-react";
+import type {
+  NotificationKind,
+  PlanNotification,
+  ProfileSummary,
+} from "../../lib/planView";
 
 interface Breadcrumbs {
   parent: string;
@@ -18,62 +23,49 @@ interface Breadcrumbs {
 interface TopBarProps {
   onMenuClick: () => void;
   breadcrumbs?: Breadcrumbs;
+  notifications?: PlanNotification[];
+  profileSummary?: ProfileSummary;
   searchQuery?: string;
   onSearchChange?: (value: string) => void;
 }
-
-interface NotificationItem {
-  id: number;
-  icon: LucideIcon;
-  tone: "mint" | "lime" | "blue";
-  title: string;
-  body: string;
-  time: string;
-}
-
-const NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 1,
-    icon: Dumbbell,
-    tone: "mint",
-    title: "Time to train",
-    body: "Upper body strength starts in 30 minutes.",
-    time: "Just now",
-  },
-  {
-    id: 2,
-    icon: TrendingUp,
-    tone: "lime",
-    title: "Weekly report is ready",
-    body: "You burned 11.3% more calories this week.",
-    time: "1 hour ago",
-  },
-  {
-    id: 3,
-    icon: Droplets,
-    tone: "blue",
-    title: "Hydration check",
-    body: "600 ml left to hit today's water goal.",
-    time: "2 hours ago",
-  },
-];
 
 const DEFAULT_BREADCRUMBS: Breadcrumbs = {
   parent: "Dashboard",
   current: "Overview",
 };
 
+const DEFAULT_PROFILE_SUMMARY: ProfileSummary = {
+  name: "New member",
+  meta: "Complete Setup Profile",
+  initials: "AI",
+  title: "Complete Setup Profile to personalize your workspace",
+};
+
+const NOTIFICATION_STYLES: Record<
+  NotificationKind,
+  { icon: LucideIcon; tone: "mint" | "lime" | "blue" }
+> = {
+  workout: { icon: Dumbbell, tone: "mint" },
+  progress: { icon: TrendingUp, tone: "lime" },
+  hydration: { icon: Droplets, tone: "blue" },
+};
+
 export default function TopBar({
   onMenuClick,
   breadcrumbs = DEFAULT_BREADCRUMBS,
+  notifications = [],
+  profileSummary = DEFAULT_PROFILE_SUMMARY,
   searchQuery = "",
   onSearchChange,
 }: TopBarProps) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(3);
+  const [readIds, setReadIds] = useState<Set<number>>(() => new Set());
   const searchRef = useRef<HTMLInputElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
   const hasSearch = typeof onSearchChange === "function";
+  const unreadCount = notifications.filter(
+    (notification) => !readIds.has(notification.id),
+  ).length;
 
   useEffect(() => {
     if (!hasSearch) return;
@@ -180,44 +172,56 @@ export default function TopBar({
                 <button
                   type="button"
                   className="notif-panel__mark"
-                  onClick={() => setUnreadCount(0)}
+                  onClick={() =>
+                    setReadIds(new Set(notifications.map((notification) => notification.id)))
+                  }
                   disabled={unreadCount === 0}
                 >
                   Mark all read
                 </button>
               </div>
 
-              <ul className="notif-list">
-                {NOTIFICATIONS.map(({ id, icon: Icon, tone, title, body, time }) => (
-                  <li key={id}>
-                    <button
-                      type="button"
-                      className="notif-item"
-                      onClick={() => setNotificationsOpen(false)}
-                    >
-                      <span className={`notif-item__icon tone-${tone}`} aria-hidden="true">
-                        <Icon size={16} />
-                      </span>
-                      <span className="notif-item__copy">
-                        <strong>{title}</strong>
-                        <span>{body}</span>
-                        <time>{time}</time>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {notifications.length > 0 ? (
+                <ul className="notif-list">
+                  {notifications.map((notification) => {
+                    const { icon: Icon, tone } = NOTIFICATION_STYLES[notification.kind];
+
+                    return (
+                      <li key={notification.id}>
+                        <button
+                          type="button"
+                          className="notif-item"
+                          onClick={() => setNotificationsOpen(false)}
+                        >
+                          <span className={`notif-item__icon tone-${tone}`} aria-hidden="true">
+                            <Icon size={16} />
+                          </span>
+                          <span className="notif-item__copy">
+                            <strong>{notification.title}</strong>
+                            <span>{notification.body}</span>
+                            <time>{notification.time}</time>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="notif-empty">
+                  Create your AI plan to see personalized reminders here.
+                </p>
+              )}
             </div>
           )}
         </div>
 
         <span className="topbar__divider" aria-hidden="true" />
 
-        <div className="profile" title="Jordan Miles">
-          <span className="avatar" aria-hidden="true">JM</span>
+        <div className="profile" title={profileSummary.title}>
+          <span className="avatar" aria-hidden="true">{profileSummary.initials}</span>
           <div className="profile__meta">
-            <strong>Jordan Miles</strong>
-            <span>Premium member</span>
+            <strong>{profileSummary.name}</strong>
+            <span>{profileSummary.meta}</span>
           </div>
         </div>
       </div>

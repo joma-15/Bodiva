@@ -5,7 +5,6 @@ import {
   Crown,
   Dumbbell,
   LayoutDashboard,
-  Sparkles,
   TrendingUp,
   UserRound,
   X,
@@ -13,7 +12,7 @@ import {
 } from "lucide-react";
 
 export type NavKey = "overview" | "workouts" | "nutrition" | "progress" | "activity";
-export type ActiveNav = NavKey | "setup" | "plan";
+export type ActiveNav = NavKey | "setup";
 
 interface NavItem {
   key: NavKey;
@@ -36,7 +35,6 @@ interface SidebarProps {
   onClose: () => void;
   onNavigate: (key: NavKey) => void;
   onOpenSetup: () => void;
-  onViewPlan?: () => void;
   onUpgrade: () => void;
 }
 
@@ -47,11 +45,10 @@ export default function Sidebar({
   onClose,
   onNavigate,
   onOpenSetup,
-  onViewPlan,
   onUpgrade,
 }: SidebarProps) {
   const setupActive = activeNav === "setup";
-  const planActive = activeNav === "plan";
+  const workspaceLocked = !hasPlan;
 
   return (
     <>
@@ -99,32 +96,26 @@ export default function Sidebar({
             <span>Setup Profile</span>
           </button>
 
-          {hasPlan && onViewPlan && (
-            <button
-              type="button"
-              className={`nav-item nav-item--plan${planActive ? " is-active" : ""}`}
-              onClick={() => {
-                onClose();
-                onViewPlan();
-              }}
-              aria-current={planActive ? "page" : undefined}
-            >
-              <Sparkles size={18} strokeWidth={planActive ? 2.35 : 2} aria-hidden="true" />
-              <span>AI Plan</span>
-            </button>
-          )}
-
           <p className="sidebar__label sidebar__label--spaced">Workspace</p>
 
           {NAV_ITEMS.map(({ key, label, icon: Icon }) => {
-            const isActive = activeNav === key;
+            const isActive = !workspaceLocked && activeNav === key;
 
             return (
               <button
                 key={key}
                 type="button"
                 className={`nav-item${isActive ? " is-active" : ""}`}
-                onClick={() => onNavigate(key)}
+                onClick={() => {
+                  if (workspaceLocked) return;
+                  onNavigate(key);
+                }}
+                disabled={workspaceLocked}
+                title={
+                  workspaceLocked
+                    ? "Complete Setup Profile to unlock your workspace"
+                    : undefined
+                }
                 aria-current={isActive ? "page" : undefined}
               >
                 <Icon size={18} strokeWidth={isActive ? 2.35 : 2} aria-hidden="true" />

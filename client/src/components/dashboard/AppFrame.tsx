@@ -6,16 +6,20 @@ import {
   type ReactNode,
 } from "react";
 import { Check, X } from "lucide-react";
+import { buildPlanNotifications, buildProfileSummary } from "../../lib/planView";
+import type { SetupProfile } from "../../lib/workspace";
+import type { Recommendation } from "../../pages/RecommendationPage";
 import Sidebar, { type ActiveNav, type NavKey } from "./Sidebar";
 import TopBar from "./TopBar";
 
 interface AppFrameProps {
   activeNav: ActiveNav | null;
   hasPlan: boolean;
+  plan?: Recommendation | null;
+  profile?: SetupProfile | null;
   breadcrumbs: { parent: string; current: string };
   onNavigate: (key: NavKey) => void;
   onOpenSetup: () => void;
-  onViewPlan?: () => void;
   searchQuery?: string;
   onSearchChange?: (value: string) => void;
   initialToast?: string | null;
@@ -24,16 +28,17 @@ interface AppFrameProps {
 }
 
 /**
- * Shared app shell for every view (workspace, Setup Profile and AI Plan):
+ * Shared app shell for every view (workspace and Setup Profile):
  * responsive sidebar + sticky top bar + toast region.
  */
 export default function AppFrame({
   activeNav,
   hasPlan,
+  plan,
+  profile,
   breadcrumbs,
   onNavigate,
   onOpenSetup,
-  onViewPlan,
   searchQuery,
   onSearchChange,
   initialToast,
@@ -43,6 +48,8 @@ export default function AppFrame({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const initialToastShown = useRef(false);
+  const notifications = plan ? buildPlanNotifications(plan) : [];
+  const profileSummary = buildProfileSummary(profile);
 
   const showToast = useCallback((message: string) => {
     setToast({ id: Date.now(), message });
@@ -109,7 +116,6 @@ export default function AppFrame({
           onNavigate(key);
         }}
         onOpenSetup={onOpenSetup}
-        onViewPlan={onViewPlan}
         onUpgrade={() => showToast("Bodiva Pro is coming soon. Stay tuned!")}
       />
 
@@ -117,6 +123,8 @@ export default function AppFrame({
         <TopBar
           onMenuClick={() => setSidebarOpen(true)}
           breadcrumbs={breadcrumbs}
+          notifications={notifications}
+          profileSummary={profileSummary}
           searchQuery={searchQuery}
           onSearchChange={onSearchChange}
         />

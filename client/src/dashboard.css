@@ -402,6 +402,20 @@
   color: #ffffff;
 }
 
+.nav-item:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.nav-item:disabled:hover {
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.nav-item:disabled:hover svg {
+  color: #8b90a8;
+}
+
 .sidebar__footer {
   display: flex;
   flex-direction: column;
@@ -733,6 +747,13 @@
 }
 
 .notif-panel__mark:disabled {
+  color: var(--text-muted);
+}
+
+.notif-empty {
+  padding: 12px 10px 6px;
+  font-size: 10.5px;
+  line-height: 1.5;
   color: var(--text-muted);
 }
 
@@ -1419,6 +1440,10 @@
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 48%);
   opacity: 0.55;
   pointer-events: none;
+}
+
+.chart__bar.is-empty {
+  visibility: hidden;
 }
 
 .chart__col.is-today .chart__bar {

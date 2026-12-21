@@ -7,6 +7,14 @@ import type { NavKey } from "../components/dashboard/Sidebar";
 import StatCard from "../components/dashboard/StatCard";
 import TodaysWorkout from "../components/dashboard/TodaysWorkout";
 import WeeklyActivity from "../components/dashboard/WeeklyActivity";
+import {
+  buildRecentActivity,
+  buildWeeklySchedule,
+  extractMeasurement,
+  GOAL_LABELS,
+  sparkFromSeed,
+} from "../lib/planView";
+import type { SetupProfile } from "../lib/workspace";
 import type { Recommendation } from "./RecommendationPage";
 
 const SECTION_IDS: Record<NavKey, string> = {
@@ -17,63 +25,22 @@ const SECTION_IDS: Record<NavKey, string> = {
   activity: "recent-activity",
 };
 
-const STATS = [
-  {
-    id: "calories",
-    label: "Calories burned",
-    value: "4,720",
-    unit: "kcal",
-    tone: "amber" as const,
-    change: "+11.3%",
-    hint: "vs last week",
-    icon: <Flame size={19} strokeWidth={2.2} />,
-    spark: [32, 45, 38, 60, 52, 72, 66],
-  },
-  {
-    id: "minutes",
-    label: "Active minutes",
-    value: "342",
-    unit: "min",
-    tone: "mint" as const,
-    change: "+8.1%",
-    hint: "vs last week",
-    icon: <Timer size={19} strokeWidth={2.2} />,
-    spark: [40, 34, 48, 44, 58, 52, 64],
-  },
-  {
-    id: "water",
-    label: "Water intake",
-    value: "2.4",
-    unit: "L",
-    tone: "blue" as const,
-    change: "+18%",
-    hint: "80% of daily goal",
-    icon: <Droplets size={19} strokeWidth={2.2} />,
-    spark: [30, 42, 38, 55, 48, 62, 68],
-  },
-  {
-    id: "streak",
-    label: "Workout streak",
-    value: "12",
-    unit: "days",
-    tone: "lime" as const,
-    change: "+3 days",
-    hint: "Best: 18 days",
-    icon: <Zap size={19} strokeWidth={2.2} />,
-    spark: [22, 35, 30, 48, 44, 60, 76],
-  },
-];
+const NAV_LABELS: Record<NavKey, string> = {
+  overview: "Overview",
+  workouts: "Workouts",
+  nutrition: "Nutrition",
+  progress: "Progress",
+  activity: "Activity",
+};
 
-function getGreeting(hour: number) {
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+function formatNumber(value: number) {
+  return new Intl.NumberFormat("en-US").format(value);
 }
 
 interface DashboardPageProps {
-  plan: Recommendation | null;
+  plan: Recommendation;
+  profile: SetupProfile;
   onOpenSetup: () => void;
-  onViewPlan: () => void;
   initialToast?: string | null;
   onInitialToastShown?: () => void;
   initialSection?: NavKey | null;
@@ -81,32 +48,94 @@ interface DashboardPageProps {
 
 export default function DashboardPage({
   plan,
+  profile,
   onOpenSetup,
-  onViewPlan,
   initialToast,
   onInitialToastShown,
   initialSection,
 }: DashboardPageProps) {
-  const hasPlan = plan !== null;
   const [activeNav, setActiveNav] = useState<NavKey>(
     initialSection && initialSection !== "overview" ? initialSection : "overview",
   );
   const [searchQuery, setSearchQuery] = useState("");
 
   const now = new Date();
-  const greeting = getGreeting(now.getHours());
-  const dateLabel = now.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  });
+  const sessions = plan.workoutPlan?.sessions ?? [];
+  const targets = plan.nutritionPlan?.dailyTargets;
+  const schedule = buildWeeklySchedule(plan);
+  const weeklyMinutes = schedule.reduce((sum, day) => sum + day.minutes, 0);
+  const avgMinutes = sessions.length ? Math.round(weeklyMinutes / sessions.length) : 0;
+  const nutritionText = [
+    plan.nutritionPlan?.calorieGuidance,
+    plan.nutritionPlan?.proteinGuidance,
+    ...(plan.nutritionPlan?.habits ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const goalLabel = GOAL_LABELS[profile.goal] ?? "Goal";
 
-  const waterTarget = plan?.nutritionPlan?.dailyTargets?.water?.trim();
-  const stats = STATS.map((stat) =>
-    stat.id === "water" && waterTarget
-      ? { ...stat, hint: `Target ${waterTarget}` }
-      : stat,
+  const calories = extractMeasurement(
+    targets?.calories,
+    plan.nutritionPlan?.calorieGuidance,
+    /\b\d[\d,.]*\s*(?:kcal|calories?)\b/i,
   );
+  const protein = extractMeasurement(
+    targets?.protein,
+    plan.nutritionPlan?.proteinGuidance,
+    /\b\d[\d,.]*\s*g\b/i,
+  );
+  const water = extractMeasurement(
+    targets?.water,
+    nutritionText,
+    /\b\d[\d,.]*\s*(?:l|liters?|litres?|ml)\b/i,
+  );
+
+  const stats = [
+    {
+      id: "calories",
+      label: "Daily calories",
+      value: calories?.display ?? "—",
+      unit: calories?.unit || "kcal",
+      tone: "amber" as const,
+      change: "AI target",
+      hint: `${goalLabel} plan`,
+      icon: <Flame size={19} strokeWidth={2.2} />,
+      spark: sparkFromSeed(`${plan.headline}-calories`),
+    },
+    {
+      id: "minutes",
+      label: "Weekly active time",
+      value: formatNumber(weeklyMinutes),
+      unit: "min",
+      tone: "mint" as const,
+      change: `${sessions.length} sessions`,
+      hint: avgMinutes ? `~${avgMinutes} min per session` : "Planned by AI",
+      icon: <Timer size={19} strokeWidth={2.2} />,
+      spark: schedule.map((day) => Math.max(day.minutes, 4)),
+    },
+    {
+      id: "water",
+      label: "Daily water",
+      value: water?.display ?? "—",
+      unit: water?.unit || "L",
+      tone: "blue" as const,
+      change: "AI target",
+      hint: "Hydration goal",
+      icon: <Droplets size={19} strokeWidth={2.2} />,
+      spark: sparkFromSeed(`${plan.headline}-water`),
+    },
+    {
+      id: "protein",
+      label: "Daily protein",
+      value: protein?.display ?? "—",
+      unit: protein?.unit || "g",
+      tone: "lime" as const,
+      change: "AI target",
+      hint: "Protein goal",
+      icon: <Zap size={19} strokeWidth={2.2} />,
+      spark: sparkFromSeed(`${plan.headline}-protein`),
+    },
+  ];
 
   useEffect(() => {
     if (!initialSection || initialSection === "overview") return;
@@ -134,11 +163,12 @@ export default function DashboardPage({
   return (
     <AppFrame
       activeNav={activeNav}
-      hasPlan={hasPlan}
-      breadcrumbs={{ parent: "Dashboard", current: "Overview" }}
+      hasPlan
+      plan={plan}
+      profile={profile}
+      breadcrumbs={{ parent: "Dashboard", current: NAV_LABELS[activeNav] }}
       onNavigate={handleNavigate}
       onOpenSetup={onOpenSetup}
-      onViewPlan={hasPlan ? onViewPlan : undefined}
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
       initialToast={initialToast}
@@ -148,40 +178,22 @@ export default function DashboardPage({
         <main className="dashboard-main" id="overview">
           <header className="page-head">
             <div className="page-head__copy">
-              {plan ? (
-                <>
-                  <span className="plan-pill">
-                    <Sparkles size={13} aria-hidden="true" />
-                    Your Personalized Plan
-                  </span>
-                  <h1>{plan.headline?.trim() || "Your Fitness Journey Starts Here"}</h1>
-                  <p className="page-head__subtitle">
-                    {plan.summary?.trim() ||
-                      "Your AI plan is ready. Let's build a healthier, stronger you."}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="page-head__eyebrow">
-                    <span className="eyebrow-dot" aria-hidden="true" />
-                    {dateLabel}
-                  </p>
-                  <h1>
-                    {greeting}, <span>Jordan</span>
-                  </h1>
-                  <p className="page-head__subtitle">
-                    Here's your health snapshot for today. You're 80% of the way to your
-                    daily goals — keep the momentum going.
-                  </p>
-                </>
-              )}
+              <span className="plan-pill">
+                <Sparkles size={13} aria-hidden="true" />
+                Your Personalized Plan
+              </span>
+              <h1>{plan.headline?.trim() || "Your Fitness Journey Starts Here"}</h1>
+              <p className="page-head__subtitle">
+                {plan.summary?.trim() ||
+                  "Your AI plan is ready. Let's build a healthier, stronger you."}
+              </p>
             </div>
 
             <div className="page-head__actions">
               <button
                 type="button"
                 className="btn btn-ghost"
-                onClick={() => (plan ? onViewPlan() : handleNavigate("workouts"))}
+                onClick={() => handleNavigate("workouts")}
               >
                 <CalendarDays size={15} aria-hidden="true" />
                 View plan
@@ -205,8 +217,9 @@ export default function DashboardPage({
 
           <div className="dashboard-grid">
             <div className="dashboard-column">
-              <WeeklyActivity />
+              <WeeklyActivity plan={plan} />
               <RecentActivity
+                activities={buildRecentActivity(plan)}
                 searchQuery={searchQuery}
                 onClearSearch={() => setSearchQuery("")}
               />

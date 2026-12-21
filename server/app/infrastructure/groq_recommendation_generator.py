@@ -1,4 +1,5 @@
 import json
+import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -10,8 +11,15 @@ class RecommendationServiceError(RuntimeError):
     pass
 
 
+class _RetryableResponseError(RuntimeError):
+    """A transient provider failure or incomplete plan that is worth retrying."""
+
+
 class GroqRecommendationGenerator(RecommendationGenerator):
     """Groq Responses API adapter; provider code stays outside the use case."""
+
+    MAX_ATTEMPTS = 3
+    RETRY_DELAY_SECONDS = 0.8
 
     def __init__(self, api_key: str, model: str):
         self._api_key = api_key
@@ -21,6 +29,23 @@ class GroqRecommendationGenerator(RecommendationGenerator):
         if not self._api_key:
             raise RecommendationServiceError("AI is not configured. Set GROQ_API_KEY on the server.")
 
+        last_error: Exception | None = None
+        for attempt in range(1, self.MAX_ATTEMPTS + 1):
+            try:
+                plan = self._request_plan(profile)
+                if not self._is_complete_plan(plan):
+                    raise _RetryableResponseError("Groq returned an incomplete plan.")
+                return plan
+            except _RetryableResponseError as error:
+                last_error = error
+                if attempt < self.MAX_ATTEMPTS:
+                    time.sleep(self.RETRY_DELAY_SECONDS * attempt)
+
+        if isinstance(last_error, _RetryableResponseError) and "incomplete" in str(last_error):
+            raise RecommendationServiceError("Groq returned an incomplete plan. Please try again.")
+        raise RecommendationServiceError("Groq could not generate a plan. Please try again shortly.")
+
+    def _request_plan(self, profile: Profile) -> dict:
         request_body = {
             "model": self._model,
             "input": [
@@ -29,6 +54,12 @@ class GroqRecommendationGenerator(RecommendationGenerator):
             ],
             "text": {"format": {"type": "json_object"}},
         }
+        # gpt-oss models otherwise spend most of the default output budget on
+        # hidden reasoning and can stop before emitting the full plan JSON.
+        if "gpt-oss" in self._model.lower():
+            request_body["reasoning"] = {"effort": "low"}
+            request_body["max_output_tokens"] = 4096
+
         request = Request(
             "https://api.groq.com/openai/v1/responses",
             data=json.dumps(request_body).encode("utf-8"),
@@ -44,18 +75,80 @@ class GroqRecommendationGenerator(RecommendationGenerator):
                 body = json.loads(response.read().decode("utf-8"))
         except HTTPError as error:
             if error.code == 401:
-                raise RecommendationServiceError("Groq rejected the API key. Check GROQ_API_KEY and restart the server.") from error
+                raise RecommendationServiceError(
+                    "Groq rejected the API key. Check GROQ_API_KEY and restart the server."
+                ) from error
+            if error.code == 429 or error.code >= 500:
+                raise _RetryableResponseError("Groq is temporarily unavailable.") from error
             raise RecommendationServiceError("Groq could not generate a plan. Please try again shortly.") from error
         except URLError as error:
-            raise RecommendationServiceError("Could not reach Groq. Check the server connection and try again.") from error
+            raise _RetryableResponseError("Could not reach Groq.") from error
 
         text = self._extract_output_text(body)
         if not text:
-            raise RecommendationServiceError("Groq returned an empty response.")
+            raise _RetryableResponseError("Groq returned an empty response.")
         try:
-            return json.loads(text)
+            plan = json.loads(text)
         except json.JSONDecodeError as error:
-            raise RecommendationServiceError("Groq returned an invalid plan. Please try again.") from error
+            raise _RetryableResponseError("Groq returned an invalid plan.") from error
+        if not isinstance(plan, dict):
+            raise _RetryableResponseError("Groq returned an invalid plan.")
+        return plan
+
+    @staticmethod
+    def _is_complete_plan(plan: dict) -> bool:
+        """Require every workspace section to have real AI content."""
+        if not GroqRecommendationGenerator._has_text(plan.get("headline")):
+            return False
+        if not GroqRecommendationGenerator._has_text(plan.get("summary")):
+            return False
+
+        workout = plan.get("workoutPlan")
+        if not isinstance(workout, dict):
+            return False
+        sessions = workout.get("sessions")
+        if not isinstance(sessions, list) or len(sessions) < 2:
+            return False
+        for session in sessions:
+            if not isinstance(session, dict):
+                return False
+            if not GroqRecommendationGenerator._has_text(session.get("focus")):
+                return False
+            exercises = session.get("exercises")
+            if not isinstance(exercises, list) or not exercises:
+                return False
+            for exercise in exercises:
+                if not isinstance(exercise, dict) or not GroqRecommendationGenerator._has_text(exercise.get("name")):
+                    return False
+
+        nutrition = plan.get("nutritionPlan")
+        if not isinstance(nutrition, dict):
+            return False
+        targets = nutrition.get("dailyTargets")
+        if not isinstance(targets, dict):
+            return False
+        if not all(
+            GroqRecommendationGenerator._has_text(targets.get(key))
+            for key in ("calories", "protein", "carbs", "fats", "water")
+        ):
+            return False
+        habits = nutrition.get("habits")
+        sample_day = nutrition.get("sampleDay")
+        if not isinstance(habits, list) or not habits:
+            return False
+        if not isinstance(sample_day, list) or not sample_day:
+            return False
+        if not all(isinstance(meal, dict) and GroqRecommendationGenerator._has_text(meal.get("idea")) for meal in sample_day):
+            return False
+
+        recovery_tips = plan.get("recoveryTips")
+        if not isinstance(recovery_tips, list) or not recovery_tips:
+            return False
+        return all(GroqRecommendationGenerator._has_text(tip) for tip in recovery_tips)
+
+    @staticmethod
+    def _has_text(value: object) -> bool:
+        return isinstance(value, str) and bool(value.strip())
 
     @staticmethod
     def _extract_output_text(body: dict) -> str:

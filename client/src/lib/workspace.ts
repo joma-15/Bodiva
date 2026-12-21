@@ -18,10 +18,32 @@ export interface StoredWorkspace {
   plan: Recommendation | null;
 }
 
-const STORAGE_KEY = "bodiva.workspace.v1";
+/** Versioned key: plans saved by older builds must not unlock the workspace. */
+const STORAGE_KEY = "bodiva.workspace.v2";
+const LEGACY_STORAGE_KEYS = ["bodiva.workspace.v1"];
+
+const VALID_GENDERS = ["male", "female", "other"] as const;
+const VALID_HEIGHT_UNITS = ["cm", "ft"];
+const VALID_WEIGHT_UNITS = ["kg", "lbs"];
+const VALID_ACTIVITY_LEVELS = [
+  "sedentary",
+  "lightly-active",
+  "moderately-active",
+  "very-active",
+  "extra-active",
+];
+const VALID_GOALS = [
+  "lean-fit",
+  "muscle-gain",
+  "weight-loss",
+  "athletic",
+  "build-bulk",
+];
 
 function asString(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return "";
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -70,11 +92,69 @@ function normalizeSampleDay(value: unknown): { meal: string; idea: string }[] {
 }
 
 /**
+ * Validate a stored or submitted profile. The workspace is only unlocked when
+ * a complete, valid profile exists alongside the AI plan.
+ */
+export function normalizeProfile(raw: unknown): SetupProfile | null {
+  const candidate = asRecord(raw);
+  if (!candidate) return null;
+
+  const gender = asString(candidate.gender).toLowerCase();
+  if (!VALID_GENDERS.includes(gender as (typeof VALID_GENDERS)[number])) {
+    return null;
+  }
+
+  const ageRaw = asString(candidate.age);
+  const age = Number(ageRaw);
+  if (!ageRaw || !Number.isFinite(age) || age < 13 || age > 100) return null;
+
+  const heightRaw = asString(candidate.height);
+  const height = Number(heightRaw);
+  const heightUnit = asString(candidate.heightUnit).toLowerCase();
+  if (!heightRaw || !Number.isFinite(height) || !VALID_HEIGHT_UNITS.includes(heightUnit)) {
+    return null;
+  }
+  const heightValid =
+    heightUnit === "cm" ? height >= 50 && height <= 300 : height >= 2 && height <= 10;
+  if (!heightValid) return null;
+
+  const weightRaw = asString(candidate.weight);
+  const weight = Number(weightRaw);
+  const weightUnit = asString(candidate.weightUnit).toLowerCase();
+  if (
+    !weightRaw ||
+    !Number.isFinite(weight) ||
+    weight < 20 ||
+    weight > 700 ||
+    !VALID_WEIGHT_UNITS.includes(weightUnit)
+  ) {
+    return null;
+  }
+
+  const activityLevel = asString(candidate.activityLevel).toLowerCase();
+  if (!VALID_ACTIVITY_LEVELS.includes(activityLevel)) return null;
+
+  const goal = asString(candidate.goal).toLowerCase();
+  if (!VALID_GOALS.includes(goal)) return null;
+
+  return {
+    gender: gender as SetupProfile["gender"],
+    age: ageRaw,
+    height: heightRaw,
+    heightUnit,
+    weight: weightRaw,
+    weightUnit,
+    activityLevel,
+    goal,
+    additionalInfo: asString(candidate.additionalInfo).slice(0, 1000),
+  };
+}
+
+/**
  * Coerce whatever the AI model returned into the complete `Recommendation`
- * shape the workspace and AI Plan page rely on. Missing nutrition or safety
- * sections fall back to safe empty values (the workspace then keeps its
- * default daily targets) while an unusable workout plan returns null so the
- * form can ask the user to try again.
+ * shape the workspace relies on. Missing nutrition or safety sections fall
+ * back to safe empty values (never demo data) while an unusable workout plan
+ * returns null so the form can ask the user to try again.
  */
 export function normalizeRecommendation(raw: unknown): Recommendation | null {
   const candidate = asRecord(raw);
@@ -147,24 +227,27 @@ export function normalizeRecommendation(raw: unknown): Recommendation | null {
 
 /**
  * Load the saved profile + AI plan so the workspace keeps its plan after a
- * refresh. Any corrupt or unusable payload silently falls back to the default
- * demo workspace.
+ * refresh. Anything missing, legacy, corrupt or incomplete falls back to the
+ * locked Setup Profile state.
  */
 export function loadWorkspace(): StoredWorkspace {
   if (typeof window === "undefined") return { profile: null, plan: null };
 
   try {
+    for (const legacyKey of LEGACY_STORAGE_KEYS) {
+      window.localStorage.removeItem(legacyKey);
+    }
+
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return { profile: null, plan: null };
 
     const parsed = JSON.parse(raw) as Partial<StoredWorkspace> | null;
+    const profile = normalizeProfile(parsed?.profile);
     const plan = normalizeRecommendation(parsed?.plan);
-    if (!plan) return { profile: null, plan: null };
-
-    const profile =
-      parsed?.profile && typeof parsed.profile === "object"
-        ? (parsed.profile as SetupProfile)
-        : null;
+    if (!profile || !plan) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      return { profile: null, plan: null };
+    }
 
     return { profile, plan };
   } catch {
@@ -176,7 +259,14 @@ export function saveWorkspace(workspace: StoredWorkspace): void {
   if (typeof window === "undefined") return;
 
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
+    const profile = normalizeProfile(workspace.profile);
+    const plan = normalizeRecommendation(workspace.plan);
+    if (!profile || !plan) return;
+
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ version: 2, profile, plan }),
+    );
   } catch {
     /* Storage unavailable (private mode / quota) — workspace stays in memory. */
   }
