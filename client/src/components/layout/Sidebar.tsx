@@ -1,9 +1,16 @@
 import UpgradeCard from "../ui/UpgradeCard";
 
+export type LayoutNavKey = "setup-profile" | "dashboard";
+
 /** Navigation items shown in the sidebar. */
-const NAV_ITEMS = [
-  { label: "Setup Profile", icon: "setup-profile", active: true },
-  { label: "Dashboard", icon: "dashboard", active: false },
+const NAV_ITEMS: {
+  label: string;
+  icon: string;
+  active: boolean;
+  key?: LayoutNavKey;
+}[] = [
+  { label: "Setup Profile", icon: "setup-profile", active: true, key: "setup-profile" },
+  { label: "Dashboard", icon: "dashboard", active: false, key: "dashboard" },
   { label: "Progress", icon: "progress", active: false },
   { label: "Plans", icon: "plans", active: false },
   { label: "Settings", icon: "settings", active: false },
@@ -12,6 +19,7 @@ const NAV_ITEMS = [
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  onNavigate?: (key: LayoutNavKey) => void;
 }
 
 /** Icon mapping – inline SVGs keep the sidebar self-contained. */
@@ -63,7 +71,7 @@ function NavIcon({ name, active }: { name: string; active: boolean }) {
   }
 }
 
-export default function Sidebar({ isOpen, onClose }: SidebarProps) {
+export default function Sidebar({ isOpen, onClose, onNavigate }: SidebarProps) {
   return (
     <>
       {/* ── Mobile backdrop ── */}
@@ -108,7 +116,10 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             <button
               key={item.label}
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                if (item.key) onNavigate?.(item.key);
+                onClose();
+              }}
               className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                 item.active
                   ? "bg-[#1a1a2e] text-white"

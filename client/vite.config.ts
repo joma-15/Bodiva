@@ -3,9 +3,8 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  devtools: {
-    apply: 'serve',
-  },
+  // The experimental devtools dock renders an auth overlay in this environment.
+  devtools: false,
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
