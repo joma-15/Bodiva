@@ -106,7 +106,7 @@ export function normalizeProfile(raw: unknown): SetupProfile | null {
 
   const ageRaw = asString(candidate.age);
   const age = Number(ageRaw);
-  if (!ageRaw || !Number.isFinite(age) || age < 13 || age > 100) return null;
+  if (!ageRaw || !Number.isFinite(age) || age < 18 || age > 100) return null;
 
   const heightRaw = asString(candidate.height);
   const height = Number(heightRaw);

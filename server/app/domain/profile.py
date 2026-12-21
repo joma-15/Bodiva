@@ -40,8 +40,8 @@ class Profile:
 
         if gender not in {"male", "female", "other"}:
             raise ProfileValidationError("Gender must be male, female, or other.")
-        if not 13 <= age <= 100:
-            raise ProfileValidationError("Age must be between 13 and 100.")
+        if not 18 <= age <= 100:
+            raise ProfileValidationError("Users under 18 require professional assessment and cannot receive automatic plans.")
         if height_unit not in {"cm", "ft"} or weight_unit not in {"kg", "lbs"}:
             raise ProfileValidationError("Unsupported measurement unit.")
         height_is_valid = 50 <= height <= 300 if height_unit == "cm" else 2 <= height <= 10

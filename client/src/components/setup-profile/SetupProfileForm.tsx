@@ -20,8 +20,8 @@ interface SetupProfileFormProps {
 
 function validateProfile(profile: SetupProfile): string {
   const age = Number(profile.age);
-  if (!profile.age || !Number.isFinite(age) || age < 13 || age > 100) {
-    return "Please enter an age between 13 and 100.";
+  if (!profile.age || !Number.isFinite(age) || age < 18 || age > 100) {
+    return "Please enter an age between 18 and 100.";
   }
 
   const height = Number(profile.height);

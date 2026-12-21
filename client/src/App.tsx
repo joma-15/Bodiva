@@ -62,6 +62,11 @@ export default function App() {
     setPlan(nextPlan);
     setProfile(nextProfile);
     saveWorkspace({ plan: nextPlan, profile: nextProfile });
+    fetch("/print-plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ profile: nextProfile, plan: nextPlan }),
+    }).catch(() => {});
     setPendingSection(null);
     setArrivalToast("AI plan created — your workspace is ready.");
     setView("dashboard");
