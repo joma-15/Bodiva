@@ -1,3 +1,5 @@
+import { Check, UserRound } from "lucide-react";
+
 /** Gender option type. */
 type Gender = "male" | "female" | "other";
 
@@ -11,7 +13,7 @@ function GenderIcon({ gender }: { gender: Gender }) {
   switch (gender) {
     case "male":
       return (
-        <svg width="24" height="24" className="sm:h-7 sm:w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="10" cy="14" r="5" />
           <line x1="19" y1="5" x2="13.6" y2="10.4" />
           <polyline points="19 5 19 10" />
@@ -20,7 +22,7 @@ function GenderIcon({ gender }: { gender: Gender }) {
       );
     case "female":
       return (
-        <svg width="24" height="24" className="sm:h-7 sm:w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="9" r="5" />
           <line x1="12" y1="14" x2="12" y2="22" />
           <line x1="9" y1="19" x2="15" y2="19" />
@@ -28,7 +30,7 @@ function GenderIcon({ gender }: { gender: Gender }) {
       );
     case "other":
       return (
-        <svg width="24" height="24" className="sm:h-7 sm:w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="5" />
           <line x1="12" y1="2" x2="12" y2="7" />
           <line x1="12" y1="17" x2="12" y2="22" />
@@ -47,18 +49,15 @@ const OPTIONS: { value: Gender; label: string }[] = [
 
 export default function GenderSelector({ value, onChange }: GenderSelectorProps) {
   return (
-    <div>
-      {/* Section label */}
-      <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-800">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-          <circle cx="12" cy="7" r="4" />
-        </svg>
-        Gender
+    <div className="setup-section">
+      <div className="setup-label">
+        <span className="setup-label__icon" aria-hidden="true">
+          <UserRound size={15} />
+        </span>
+        <span>Gender</span>
       </div>
 
-      {/* Gender cards */}
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="choice-grid choice-grid--gender" role="group" aria-label="Gender">
         {OPTIONS.map((opt) => {
           const selected = value === opt.value;
           return (
@@ -66,23 +65,18 @@ export default function GenderSelector({ value, onChange }: GenderSelectorProps)
               key={opt.value}
               type="button"
               onClick={() => onChange(opt.value)}
-              className={`relative flex flex-col items-center gap-1.5 rounded-xl border-2 px-2 py-3 sm:px-4 sm:py-4 transition-all ${
-                selected
-                  ? "border-[#1a1a2e] bg-white shadow-sm"
-                  : "border-gray-200 bg-white hover:border-gray-300"
-              }`}
+              aria-pressed={selected}
+              className={`choice-card${selected ? " is-selected" : ""}`}
             >
-              {/* Selection dot */}
               {selected && (
-                <span className="absolute top-2 right-2 flex h-3.5 w-3.5 sm:h-4 sm:w-4 items-center justify-center rounded-full bg-[#1a1a2e]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                <span className="choice-card__check" aria-hidden="true">
+                  <Check size={11} strokeWidth={3} />
                 </span>
               )}
-
-              <GenderIcon gender={opt.value} />
-              <span className={`text-xs font-medium ${selected ? "text-gray-900" : "text-gray-500"}`}>
-                {opt.label}
+              <span className="choice-card__icon">
+                <GenderIcon gender={opt.value} />
               </span>
+              <span className="choice-card__label">{opt.label}</span>
             </button>
           );
         })}

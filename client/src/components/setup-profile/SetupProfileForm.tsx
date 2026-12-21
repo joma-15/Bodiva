@@ -1,48 +1,98 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import GenderSelector from "./GenderSelector";
 import PersonalInfoFields from "./PersonalInfoFields";
 import GoalSelector from "./GoalSelector";
 import AdditionalInfo from "./AdditionalInfo";
 import PlanGenerationLoader from "./PlanGenerationLoader";
+import { normalizeRecommendation, type SetupProfile } from "../../lib/workspace";
 import type { Recommendation } from "../../pages/RecommendationPage";
 
 /**
- * Full "Setup Profile" form that composes all sub-components.
- * Local state is kept here and can later be lifted or sent to an API.
+ * Full "Setup Profile" form. On submit the profile is validated and sent to
+ * the backend AI endpoint, which returns the personalized plan applied to the
+ * workspace.
  */
 interface SetupProfileFormProps {
-  onRecommendationReady: (plan: Recommendation) => void;
+  onRecommendationReady: (plan: Recommendation, profile: SetupProfile) => void;
+  initialProfile?: SetupProfile | null;
 }
 
-export default function SetupProfileForm({ onRecommendationReady }: SetupProfileFormProps) {
-  // ── Form state ──
-  const [gender, setGender] = useState<"male" | "female" | "other">("male");
-  const [age, setAge] = useState("");
-  const [height, setHeight] = useState("");
-  const [weight, setWeight] = useState("");
-  const [heightUnit, setHeightUnit] = useState("cm");
-  const [weightUnit, setWeightUnit] = useState("kg");
-  const [activityLevel, setActivityLevel] = useState("");
-  const [goal, setGoal] = useState("lean-fit");
-  const [additionalInfo, setAdditionalInfo] = useState("");
+function validateProfile(profile: SetupProfile): string {
+  const age = Number(profile.age);
+  if (!profile.age || !Number.isFinite(age) || age < 13 || age > 100) {
+    return "Please enter an age between 13 and 100.";
+  }
+
+  const height = Number(profile.height);
+  const heightValid =
+    profile.heightUnit === "cm"
+      ? height >= 50 && height <= 300
+      : height >= 2 && height <= 10;
+  if (!profile.height || !Number.isFinite(height) || !heightValid) {
+    return profile.heightUnit === "cm"
+      ? "Please enter a height between 50 and 300 cm."
+      : "Please enter a height between 2 and 10 ft.";
+  }
+
+  const weight = Number(profile.weight);
+  if (!profile.weight || !Number.isFinite(weight) || weight < 20 || weight > 700) {
+    return "Please enter a weight between 20 and 700.";
+  }
+
+  if (!profile.activityLevel) {
+    return "Select your activity level so Bodiva AI can tailor your plan.";
+  }
+
+  return "";
+}
+
+export default function SetupProfileForm({
+  onRecommendationReady,
+  initialProfile,
+}: SetupProfileFormProps) {
+  // ── Form state (prefilled when updating an existing profile) ──
+  const [gender, setGender] = useState<SetupProfile["gender"]>(
+    initialProfile?.gender ?? "male",
+  );
+  const [age, setAge] = useState(initialProfile?.age ?? "");
+  const [height, setHeight] = useState(initialProfile?.height ?? "");
+  const [weight, setWeight] = useState(initialProfile?.weight ?? "");
+  const [heightUnit, setHeightUnit] = useState(initialProfile?.heightUnit ?? "cm");
+  const [weightUnit, setWeightUnit] = useState(initialProfile?.weightUnit ?? "kg");
+  const [activityLevel, setActivityLevel] = useState(
+    initialProfile?.activityLevel ?? "",
+  );
+  const [goal, setGoal] = useState(initialProfile?.goal ?? "lean-fit");
+  const [additionalInfo, setAdditionalInfo] = useState(
+    initialProfile?.additionalInfo ?? "",
+  );
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
-    setIsSubmitting(true);
-    const profile = {
+
+    const profile: SetupProfile = {
       gender,
-      age,
-      height,
+      age: age.trim(),
+      height: height.trim(),
       heightUnit,
-      weight,
+      weight: weight.trim(),
       weightUnit,
       activityLevel,
       goal,
-      additionalInfo,
+      additionalInfo: additionalInfo.trim(),
     };
+
+    const validationError = validateProfile(profile);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    setIsSubmitting(true);
 
     try {
       const response = await fetch("/api/v1/recommendations", {
@@ -50,13 +100,25 @@ export default function SetupProfileForm({ onRecommendationReady }: SetupProfile
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(profile),
       });
-      const body = await response.json();
+      const body = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(body.error?.message || "We could not create your plan. Please try again.");
+        throw new Error(
+          body?.error?.message || "We could not create your plan. Please try again.",
+        );
       }
-      onRecommendationReady(body.data as Recommendation);
+      const plan = normalizeRecommendation(body?.data);
+      if (!plan) {
+        throw new Error(
+          "The AI returned an incomplete plan. Please try again.",
+        );
+      }
+      onRecommendationReady(plan, profile);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : "Something went wrong. Please try again.");
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Something went wrong. Please try again.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -67,7 +129,15 @@ export default function SetupProfileForm({ onRecommendationReady }: SetupProfile
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
+    <form onSubmit={handleSubmit} className="setup-form" noValidate>
+      <div className="setup-form__head">
+        <h2>Create your AI plan</h2>
+        <p>
+          Share a few details about your body and goals. Bodiva AI analyses them and
+          builds your workout and nutrition plan straight into your workspace.
+        </p>
+      </div>
+
       <GenderSelector value={gender} onChange={setGender} />
 
       <PersonalInfoFields
@@ -89,21 +159,27 @@ export default function SetupProfileForm({ onRecommendationReady }: SetupProfile
 
       <AdditionalInfo value={additionalInfo} onChange={setAdditionalInfo} />
 
-      {error && (
-        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      <div className="setup-submit">
+        {error && (
+          <p role="alert" className="form-error">
+            {error}
+          </p>
+        )}
 
-      {/* ── Continue button ── */}
-      <button
-        type="submit"
-        disabled={isSubmitting}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1a1a2e] py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#2a2a3e] disabled:cursor-wait disabled:opacity-70"
-      >
-        {isSubmitting ? "Creating your plan…" : "Create my plan"}
-        {!isSubmitting && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" /></svg>}
-      </button>
+        <p className="setup-submit__note">
+          <ShieldCheck size={14} aria-hidden="true" />
+          Your details are sent to Bodiva AI to generate your workspace plan.
+        </p>
+
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="btn btn-primary btn-block setup-submit__btn"
+        >
+          {isSubmitting ? "Creating your plan…" : "Create my plan"}
+          {!isSubmitting && <ArrowRight size={16} aria-hidden="true" />}
+        </button>
+      </div>
     </form>
   );
 }

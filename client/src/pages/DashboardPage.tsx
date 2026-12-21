@@ -1,21 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  CalendarDays,
-  Check,
-  Droplets,
-  Flame,
-  Plus,
-  Timer,
-  X,
-  Zap,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { CalendarDays, Droplets, Flame, Plus, Sparkles, Timer, Zap } from "lucide-react";
+import AppFrame from "../components/dashboard/AppFrame";
 import DailyGoals from "../components/dashboard/DailyGoals";
 import RecentActivity from "../components/dashboard/RecentActivity";
-import Sidebar, { type NavKey } from "../components/dashboard/Sidebar";
+import type { NavKey } from "../components/dashboard/Sidebar";
 import StatCard from "../components/dashboard/StatCard";
 import TodaysWorkout from "../components/dashboard/TodaysWorkout";
-import TopBar from "../components/dashboard/TopBar";
 import WeeklyActivity from "../components/dashboard/WeeklyActivity";
+import type { Recommendation } from "./RecommendationPage";
 
 const SECTION_IDS: Record<NavKey, string> = {
   overview: "overview",
@@ -79,21 +71,27 @@ function getGreeting(hour: number) {
 }
 
 interface DashboardPageProps {
+  plan: Recommendation | null;
   onOpenSetup: () => void;
-  hasPlan?: boolean;
-  onViewPlan?: () => void;
+  onViewPlan: () => void;
+  initialToast?: string | null;
+  onInitialToastShown?: () => void;
+  initialSection?: NavKey | null;
 }
 
 export default function DashboardPage({
+  plan,
   onOpenSetup,
-  hasPlan = false,
   onViewPlan,
+  initialToast,
+  onInitialToastShown,
+  initialSection,
 }: DashboardPageProps) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [activeNav, setActiveNav] = useState<NavKey>("overview");
+  const hasPlan = plan !== null;
+  const [activeNav, setActiveNav] = useState<NavKey>(
+    initialSection && initialSection !== "overview" ? initialSection : "overview",
+  );
   const [searchQuery, setSearchQuery] = useState("");
-  const [toast, setToast] = useState<string | null>(null);
-  const toastTimer = useRef<number | null>(null);
 
   const now = new Date();
   const greeting = getGreeting(now.getHours());
@@ -103,54 +101,25 @@ export default function DashboardPage({
     day: "numeric",
   });
 
-  useEffect(() => {
-    if (!sidebarOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSidebarOpen(false);
-    };
-
-    document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [sidebarOpen]);
+  const waterTarget = plan?.nutritionPlan?.dailyTargets?.water?.trim();
+  const stats = STATS.map((stat) =>
+    stat.id === "water" && waterTarget
+      ? { ...stat, hint: `Target ${waterTarget}` }
+      : stat,
+  );
 
   useEffect(() => {
-    const desktopQuery = window.matchMedia("(min-width: 1024px)");
-    const handleChange = () => {
-      if (desktopQuery.matches) setSidebarOpen(false);
-    };
-
-    desktopQuery.addEventListener("change", handleChange);
-    return () => desktopQuery.removeEventListener("change", handleChange);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
-    };
-  }, []);
-
-  function showToast(message: string) {
-    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
-    setToast(message);
-    toastTimer.current = window.setTimeout(() => setToast(null), 3600);
-  }
-
-  function dismissToast() {
-    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
-    setToast(null);
-  }
+    if (!initialSection || initialSection === "overview") return;
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById(SECTION_IDS[initialSection])
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [initialSection]);
 
   function handleNavigate(key: NavKey) {
     setActiveNav(key);
-    setSidebarOpen(false);
 
     if (key === "overview") {
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -163,50 +132,56 @@ export default function DashboardPage({
   }
 
   return (
-    <div className="app-shell">
-      <a className="skip-link" href="#overview">
-        Skip to dashboard content
-      </a>
-
-      <Sidebar
-        isOpen={sidebarOpen}
-        activeNav={activeNav}
-        hasPlan={hasPlan}
-        onClose={() => setSidebarOpen(false)}
-        onNavigate={handleNavigate}
-        onOpenSetup={onOpenSetup}
-        onViewPlan={onViewPlan}
-        onUpgrade={() => showToast("Bodiva Pro is coming soon. Stay tuned!")}
-      />
-
-      <div className="app-main">
-        <TopBar
-          onMenuClick={() => setSidebarOpen(true)}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-        />
-
+    <AppFrame
+      activeNav={activeNav}
+      hasPlan={hasPlan}
+      breadcrumbs={{ parent: "Dashboard", current: "Overview" }}
+      onNavigate={handleNavigate}
+      onOpenSetup={onOpenSetup}
+      onViewPlan={hasPlan ? onViewPlan : undefined}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      initialToast={initialToast}
+      onInitialToastShown={onInitialToastShown}
+    >
+      {(showToast) => (
         <main className="dashboard-main" id="overview">
           <header className="page-head">
             <div className="page-head__copy">
-              <p className="page-head__eyebrow">
-                <span className="eyebrow-dot" aria-hidden="true" />
-                {dateLabel}
-              </p>
-              <h1>
-                {greeting}, <span>Jordan</span>
-              </h1>
-              <p className="page-head__subtitle">
-                Here's your health snapshot for today. You're 80% of the way to your
-                daily goals — keep the momentum going.
-              </p>
+              {plan ? (
+                <>
+                  <span className="plan-pill">
+                    <Sparkles size={13} aria-hidden="true" />
+                    Your Personalized Plan
+                  </span>
+                  <h1>{plan.headline?.trim() || "Your Fitness Journey Starts Here"}</h1>
+                  <p className="page-head__subtitle">
+                    {plan.summary?.trim() ||
+                      "Your AI plan is ready. Let's build a healthier, stronger you."}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="page-head__eyebrow">
+                    <span className="eyebrow-dot" aria-hidden="true" />
+                    {dateLabel}
+                  </p>
+                  <h1>
+                    {greeting}, <span>Jordan</span>
+                  </h1>
+                  <p className="page-head__subtitle">
+                    Here's your health snapshot for today. You're 80% of the way to your
+                    daily goals — keep the momentum going.
+                  </p>
+                </>
+              )}
             </div>
 
             <div className="page-head__actions">
               <button
                 type="button"
                 className="btn btn-ghost"
-                onClick={() => handleNavigate("workouts")}
+                onClick={() => (plan ? onViewPlan() : handleNavigate("workouts"))}
               >
                 <CalendarDays size={15} aria-hidden="true" />
                 View plan
@@ -223,7 +198,7 @@ export default function DashboardPage({
           </header>
 
           <section className="stats-grid" aria-label="Key metrics">
-            {STATS.map((stat) => (
+            {stats.map((stat) => (
               <StatCard key={stat.id} {...stat} />
             ))}
           </section>
@@ -239,9 +214,10 @@ export default function DashboardPage({
 
             <div className="dashboard-column dashboard-side">
               <TodaysWorkout
+                plan={plan}
                 onStart={() => showToast("Workout started. Have a strong session!")}
               />
-              <DailyGoals />
+              <DailyGoals plan={plan} />
             </div>
           </div>
 
@@ -250,24 +226,7 @@ export default function DashboardPage({
             <span className="footer-status">All systems operational</span>
           </footer>
         </main>
-      </div>
-
-      {toast && (
-        <div className="toast" role="status" aria-live="polite">
-          <span className="toast__icon" aria-hidden="true">
-            <Check size={15} strokeWidth={3} />
-          </span>
-          <span className="toast__message">{toast}</span>
-          <button
-            type="button"
-            className="toast__close"
-            onClick={dismissToast}
-            aria-label="Dismiss notification"
-          >
-            <X size={14} />
-          </button>
-        </div>
       )}
-    </div>
+    </AppFrame>
   );
 }

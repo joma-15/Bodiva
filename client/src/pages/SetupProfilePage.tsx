@@ -1,30 +1,68 @@
+import { Sparkles } from "lucide-react";
+import AppFrame from "../components/dashboard/AppFrame";
+import type { NavKey } from "../components/dashboard/Sidebar";
 import HeroSection from "../components/hero/HeroSection";
 import SetupProfileForm from "../components/setup-profile/SetupProfileForm";
+import type { SetupProfile } from "../lib/workspace";
 import type { Recommendation } from "./RecommendationPage";
 
-/**
- * Setup Profile page – responsive unified card:
- *   Mobile/Tablet: Hero banner stacked above the form
- *   Desktop (lg+): Two-panel split with Hero on the left and Form on the right
- */
 interface SetupProfilePageProps {
-  onRecommendationReady: (plan: Recommendation) => void;
+  onRecommendationReady: (plan: Recommendation, profile: SetupProfile) => void;
+  onOpenSetup: () => void;
+  onViewPlan?: () => void;
+  hasPlan: boolean;
+  onNavigate: (key: NavKey) => void;
+  initialProfile?: SetupProfile | null;
 }
 
-export default function SetupProfilePage({ onRecommendationReady }: SetupProfilePageProps) {
+/**
+ * Setup Profile page rendered inside the shared workspace shell:
+ *   Mobile/Tablet: Hero banner stacked above the form
+ *   Desktop: Two-panel split with Hero on the left and Form on the right
+ */
+export default function SetupProfilePage({
+  onRecommendationReady,
+  onOpenSetup,
+  onViewPlan,
+  hasPlan,
+  onNavigate,
+  initialProfile,
+}: SetupProfilePageProps) {
   return (
-    <div className="p-3 sm:p-5 min-h-[calc(100vh-4rem)]">
-      <div className="flex flex-col gap-5 rounded-2xl border border-gray-100 bg-white p-3 shadow-[0_4px_24px_rgba(0,0,0,0.03)] sm:rounded-3xl sm:p-4 lg:flex-row lg:gap-6 lg:min-h-[calc(100vh-6.5rem)]">
-        {/* ── Hero panel (top banner on mobile/tablet, left panel on desktop) ── */}
-        <div className="w-full lg:w-2/5 xl:w-[39%]">
-          <HeroSection />
-        </div>
+    <AppFrame
+      activeNav="setup"
+      hasPlan={hasPlan}
+      breadcrumbs={{ parent: "Personalize", current: "Setup Profile" }}
+      onNavigate={onNavigate}
+      onOpenSetup={onOpenSetup}
+      onViewPlan={hasPlan ? onViewPlan : undefined}
+    >
+      {() => (
+        <main className="dashboard-main setup-main" id="setup-profile">
+          {hasPlan && (
+            <div className="setup-banner">
+              <Sparkles size={14} aria-hidden="true" />
+              <span>
+                You already have an AI plan in your workspace. Creating a new plan will
+                replace it.
+              </span>
+            </div>
+          )}
 
-        {/* ── Form panel ── */}
-        <div className="w-full px-1 py-1 sm:px-2 sm:py-2 lg:w-3/5 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto xl:w-[61%]">
-          <SetupProfileForm onRecommendationReady={onRecommendationReady} />
-        </div>
-      </div>
-    </div>
+          <div className="setup-card">
+            <div className="setup-card__hero">
+              <HeroSection />
+            </div>
+
+            <div className="setup-card__form">
+              <SetupProfileForm
+                onRecommendationReady={onRecommendationReady}
+                initialProfile={initialProfile}
+              />
+            </div>
+          </div>
+        </main>
+      )}
+    </AppFrame>
   );
 }

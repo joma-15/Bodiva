@@ -10,10 +10,16 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+interface Breadcrumbs {
+  parent: string;
+  current: string;
+}
+
 interface TopBarProps {
   onMenuClick: () => void;
-  searchQuery: string;
-  onSearchChange: (value: string) => void;
+  breadcrumbs?: Breadcrumbs;
+  searchQuery?: string;
+  onSearchChange?: (value: string) => void;
 }
 
 interface NotificationItem {
@@ -52,17 +58,26 @@ const NOTIFICATIONS: NotificationItem[] = [
   },
 ];
 
+const DEFAULT_BREADCRUMBS: Breadcrumbs = {
+  parent: "Dashboard",
+  current: "Overview",
+};
+
 export default function TopBar({
   onMenuClick,
-  searchQuery,
+  breadcrumbs = DEFAULT_BREADCRUMBS,
+  searchQuery = "",
   onSearchChange,
 }: TopBarProps) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(3);
   const searchRef = useRef<HTMLInputElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
+  const hasSearch = typeof onSearchChange === "function";
 
   useEffect(() => {
+    if (!hasSearch) return;
+
     const handleShortcut = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -72,7 +87,7 @@ export default function TopBar({
 
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, []);
+  }, [hasSearch]);
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -119,26 +134,28 @@ export default function TopBar({
         </div>
 
         <nav className="breadcrumbs" aria-label="Breadcrumb">
-          <span>Dashboard</span>
+          <span>{breadcrumbs.parent}</span>
           <ChevronRight size={12} aria-hidden="true" />
-          <strong>Overview</strong>
+          <strong>{breadcrumbs.current}</strong>
         </nav>
       </div>
 
       <div className="topbar__actions">
-        <label className="search">
-          <Search size={16} aria-hidden="true" />
-          <input
-            ref={searchRef}
-            type="text"
-            value={searchQuery}
-            onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Search activity..."
-            aria-label="Search recent activity"
-            autoComplete="off"
-          />
-          <kbd>Ctrl K</kbd>
-        </label>
+        {hasSearch && (
+          <label className="search">
+            <Search size={16} aria-hidden="true" />
+            <input
+              ref={searchRef}
+              type="text"
+              value={searchQuery}
+              onChange={(event) => onSearchChange(event.target.value)}
+              placeholder="Search activity..."
+              aria-label="Search recent activity"
+              autoComplete="off"
+            />
+            <kbd>Ctrl K</kbd>
+          </label>
+        )}
 
         <div className="notifications" ref={notificationsRef}>
           <button

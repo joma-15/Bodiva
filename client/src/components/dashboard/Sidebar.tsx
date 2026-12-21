@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 export type NavKey = "overview" | "workouts" | "nutrition" | "progress" | "activity";
+export type ActiveNav = NavKey | "setup" | "plan";
 
 interface NavItem {
   key: NavKey;
@@ -30,7 +31,7 @@ const NAV_ITEMS: NavItem[] = [
 
 interface SidebarProps {
   isOpen: boolean;
-  activeNav: NavKey;
+  activeNav: ActiveNav | null;
   hasPlan: boolean;
   onClose: () => void;
   onNavigate: (key: NavKey) => void;
@@ -49,6 +50,9 @@ export default function Sidebar({
   onViewPlan,
   onUpgrade,
 }: SidebarProps) {
+  const setupActive = activeNav === "setup";
+  const planActive = activeNav === "plan";
+
   return (
     <>
       <div
@@ -84,26 +88,28 @@ export default function Sidebar({
 
           <button
             type="button"
-            className="nav-item nav-item--setup"
+            className={`nav-item nav-item--setup${setupActive ? " is-active" : ""}`}
             onClick={() => {
               onClose();
               onOpenSetup();
             }}
+            aria-current={setupActive ? "page" : undefined}
           >
-            <UserRound size={18} strokeWidth={2} aria-hidden="true" />
+            <UserRound size={18} strokeWidth={setupActive ? 2.35 : 2} aria-hidden="true" />
             <span>Setup Profile</span>
           </button>
 
           {hasPlan && onViewPlan && (
             <button
               type="button"
-              className="nav-item nav-item--plan"
+              className={`nav-item nav-item--plan${planActive ? " is-active" : ""}`}
               onClick={() => {
                 onClose();
                 onViewPlan();
               }}
+              aria-current={planActive ? "page" : undefined}
             >
-              <Sparkles size={18} strokeWidth={2} aria-hidden="true" />
+              <Sparkles size={18} strokeWidth={planActive ? 2.35 : 2} aria-hidden="true" />
               <span>AI Plan</span>
             </button>
           )}

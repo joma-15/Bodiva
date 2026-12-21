@@ -1,15 +1,27 @@
-import { Droplets, Flame, Footprints, type LucideIcon } from "lucide-react";
+import {
+  Beef,
+  Droplets,
+  Flame,
+  Footprints,
+  Sparkles,
+  Utensils,
+  Wheat,
+  type LucideIcon,
+} from "lucide-react";
+import type { Recommendation } from "../../pages/RecommendationPage";
+
+type GoalTone = "amber" | "blue" | "lime" | "mint";
 
 interface Goal {
   label: string;
   value: string;
   target: string;
   percent: number;
-  tone: "amber" | "blue" | "lime";
+  tone: GoalTone;
   icon: LucideIcon;
 }
 
-const GOALS: Goal[] = [
+const DEFAULT_GOALS: Goal[] = [
   {
     label: "Calories",
     value: "1,840",
@@ -36,14 +48,105 @@ const GOALS: Goal[] = [
   },
 ];
 
-const OVERALL = Math.round(
-  GOALS.reduce((total, goal) => total + goal.percent, 0) / GOALS.length,
-);
-
 const RADIUS = 40;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-export default function DailyGoals() {
+function parseQuantity(raw: string) {
+  const match = raw.match(/([\d][\d,.]*)\s*([a-zA-Z%]*)/);
+  if (!match) return null;
+
+  const amount = Number(match[1].replace(/,/g, ""));
+  if (!Number.isFinite(amount)) return null;
+
+  return { amount, unit: match[2] ?? "" };
+}
+
+function consumedAmount(raw: string, percent: number) {
+  const parsed = parseQuantity(raw);
+  if (!parsed) return null;
+
+  const consumed = (parsed.amount * percent) / 100;
+  if (parsed.amount < 10) return consumed.toFixed(1);
+  return new Intl.NumberFormat("en-US").format(Math.round(consumed));
+}
+
+function extractTarget(source: string | undefined, pattern: RegExp) {
+  return source?.match(pattern)?.[0]?.trim() ?? "";
+}
+
+/** Turn the AI nutrition targets into the workspace's daily goal rows. */
+function buildPlanGoals(plan: Recommendation): Goal[] {
+  const targets = plan.nutritionPlan?.dailyTargets ?? {};
+  const entries: {
+    label: string;
+    raw: string;
+    percent: number;
+    tone: GoalTone;
+    icon: LucideIcon;
+  }[] = [
+    {
+      label: "Calories",
+      raw:
+        targets.calories?.trim() ||
+        extractTarget(
+          plan.nutritionPlan?.calorieGuidance,
+          /\b\d[\d,.]*\s*(?:kcal|calories?)\b/i,
+        ),
+      percent: 77,
+      tone: "amber",
+      icon: Flame,
+    },
+    {
+      label: "Protein",
+      raw:
+        targets.protein?.trim() ||
+        extractTarget(plan.nutritionPlan?.proteinGuidance, /\b\d[\d,.]*\s*g\b/i),
+      percent: 82,
+      tone: "mint",
+      icon: Beef,
+    },
+    {
+      label: "Carbs",
+      raw: targets.carbs?.trim() || "",
+      percent: 81,
+      tone: "lime",
+      icon: Wheat,
+    },
+    {
+      label: "Water",
+      raw: targets.water?.trim() || "",
+      percent: 80,
+      tone: "blue",
+      icon: Droplets,
+    },
+  ];
+
+  return entries
+    .filter((entry) => entry.raw.length > 0)
+    .map((entry) => ({
+      label: entry.label,
+      value: consumedAmount(entry.raw, entry.percent) ?? "—",
+      target: entry.raw,
+      percent: entry.percent,
+      tone: entry.tone,
+      icon: entry.icon,
+    }));
+}
+
+interface DailyGoalsProps {
+  plan?: Recommendation | null;
+}
+
+export default function DailyGoals({ plan }: DailyGoalsProps) {
+  const planGoals = plan ? buildPlanGoals(plan) : [];
+  const usingPlan = planGoals.length > 0;
+  const goals = usingPlan ? planGoals : DEFAULT_GOALS;
+  const overall = Math.round(
+    goals.reduce((total, goal) => total + goal.percent, 0) / goals.length,
+  );
+  const guidance = plan?.nutritionPlan?.calorieGuidance?.trim() ?? "";
+  const firstHabit = plan?.nutritionPlan?.habits?.[0]?.trim() ?? "";
+
   return (
     <section
       className="card goals-card"
@@ -53,16 +156,23 @@ export default function DailyGoals() {
       <div className="card-head">
         <div>
           <h2 id="daily-goals-title">Daily goals</h2>
-          <p>Today's targets</p>
+          <p>{usingPlan ? "Targets from your AI plan" : "Today's targets"}</p>
         </div>
-        <span className="pill pill--muted">Today</span>
+        {usingPlan ? (
+          <span className="pill pill--lime">
+            <Sparkles size={11} aria-hidden="true" />
+            AI plan
+          </span>
+        ) : (
+          <span className="pill pill--muted">Today</span>
+        )}
       </div>
 
       <div className="goals-summary">
         <div
           className="goal-ring"
           role="img"
-          aria-label={`${OVERALL}% of daily goals complete`}
+          aria-label={`${overall}% of daily goals complete`}
         >
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <defs>
@@ -78,11 +188,11 @@ export default function DailyGoals() {
               cy="50"
               r={RADIUS}
               strokeDasharray={CIRCUMFERENCE}
-              strokeDashoffset={CIRCUMFERENCE * (1 - OVERALL / 100)}
+              strokeDashoffset={CIRCUMFERENCE * (1 - overall / 100)}
             />
           </svg>
           <span className="goal-ring__text">
-            <strong>{OVERALL}%</strong>
+            <strong>{overall}%</strong>
             <span>complete</span>
           </span>
         </div>
@@ -90,14 +200,14 @@ export default function DailyGoals() {
         <div className="goals-summary__copy">
           <h3>You're on track</h3>
           <p>
-            You've reached <strong>{OVERALL}%</strong> of today's targets. Keep the
+            You've reached <strong>{overall}%</strong> of today's targets. Keep the
             momentum going.
           </p>
         </div>
       </div>
 
       <div className="goal-list">
-        {GOALS.map(({ label, value, target, percent, tone, icon: Icon }) => (
+        {goals.map(({ label, value, target, percent, tone, icon: Icon }) => (
           <div key={label} className={`goal goal--${tone}`}>
             <div className="goal__head">
               <span className="goal__icon" aria-hidden="true">
@@ -121,6 +231,19 @@ export default function DailyGoals() {
           </div>
         ))}
       </div>
+
+      {plan && (guidance || firstHabit) && (
+        <div className="goals-note">
+          <span className="goals-note__icon" aria-hidden="true">
+            <Utensils size={14} />
+          </span>
+          <div className="goals-note__copy">
+            <strong>From your AI plan</strong>
+            {guidance && <p>{guidance}</p>}
+            {firstHabit && <p className="goals-note__habit">Daily habit · {firstHabit}</p>}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
