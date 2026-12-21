@@ -34,9 +34,12 @@ class GroqRecommendationGenerator(RecommendationGenerator):
         for attempt in range(1, self.MAX_ATTEMPTS + 1):
             try:
                 plan = self._request_plan(profile)
+                # The backend is the source of truth for nutrition targets,
+                # so fill them in before validating the plan.
+                plan = self._apply_deterministic_targets(profile, plan)
                 if not self._is_complete_plan(plan):
                     raise _RetryableResponseError("Groq returned an incomplete plan.")
-                return self._apply_deterministic_targets(profile, plan)
+                return self._normalize_plan(plan)
             except _RetryableResponseError as error:
                 last_error = error
                 if attempt < self.MAX_ATTEMPTS:
@@ -81,8 +84,8 @@ class GroqRecommendationGenerator(RecommendationGenerator):
                 raise RecommendationServiceError(
                     "Groq rejected the API key. Check GROQ_API_KEY and restart the server."
                 ) from error
-            if error.code == 429 or error.code >= 500:
-                raise _RetryableResponseError("Groq is temporarily unavailable.") from error
+            if error.code in (400, 408, 409, 429) or error.code >= 500:
+                raise _RetryableResponseError(f"Groq is temporarily unavailable (HTTP {error.code}).") from error
             raise RecommendationServiceError("Groq could not generate a plan. Please try again shortly.") from error
         except URLError as error:
             raise _RetryableResponseError("Could not reach Groq.") from error
@@ -114,6 +117,44 @@ class GroqRecommendationGenerator(RecommendationGenerator):
         return plan
 
     @staticmethod
+    def _is_valid_session(session: object) -> bool:
+        if not isinstance(session, dict) or not GroqRecommendationGenerator._has_text(session.get("focus")):
+            return False
+        exercises = session.get("exercises")
+        if not isinstance(exercises, list) or not exercises:
+            return False
+        return all(
+            isinstance(exercise, dict) and GroqRecommendationGenerator._has_text(exercise.get("name"))
+            for exercise in exercises
+        )
+
+    @staticmethod
+    def _valid_sessions(sessions: list) -> list:
+        """Keep only well-formed session entries.
+
+        Models occasionally emit placeholder entries (e.g. empty strings)
+        for days without content; those must not fail plan validation.
+        """
+        if not isinstance(sessions, list):
+            return []
+        return [session for session in sessions if GroqRecommendationGenerator._is_valid_session(session)]
+
+    @staticmethod
+    def _normalize_plan(plan: dict) -> dict:
+        """Drop placeholder session/exercise entries from the plan."""
+        workout = plan.get("workoutPlan")
+        if isinstance(workout, dict) and isinstance(workout.get("sessions"), list):
+            workout["sessions"] = GroqRecommendationGenerator._valid_sessions(workout["sessions"])
+            for session in workout["sessions"]:
+                if isinstance(session, dict) and isinstance(session.get("exercises"), list):
+                    session["exercises"] = [
+                        exercise
+                        for exercise in session["exercises"]
+                        if isinstance(exercise, dict) and GroqRecommendationGenerator._has_text(exercise.get("name"))
+                    ]
+        return plan
+
+    @staticmethod
     def _is_complete_plan(plan: dict) -> bool:
         """Require every workspace section to have real AI content."""
         if not GroqRecommendationGenerator._has_text(plan.get("headline")):
@@ -125,9 +166,9 @@ class GroqRecommendationGenerator(RecommendationGenerator):
         if not isinstance(workout, dict):
             return False
         sessions = workout.get("sessions")
-        if not isinstance(sessions, list) or len(sessions) < 2:
+        if not isinstance(sessions, list) or len(GroqRecommendationGenerator._valid_sessions(sessions)) < 2:
             return False
-        for session in sessions:
+        for session in GroqRecommendationGenerator._valid_sessions(sessions):
             if not isinstance(session, dict):
                 return False
             if not GroqRecommendationGenerator._has_text(session.get("focus")):
