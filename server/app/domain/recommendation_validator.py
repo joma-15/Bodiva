@@ -47,7 +47,8 @@ def _canonical_equipment(value: str) -> str:
     return _EQUIPMENT_ALIASES.get(compact, compact)
 
 
-def _available_equipment(profile: Profile) -> set[str]:
+def available_equipment(profile: Profile) -> set[str]:
+    """Canonical equipment the plan is allowed to use for this profile."""
     selected = {_canonical_equipment(item) for item in profile.equipment}
     if "full gym equipment" in selected:
         selected |= {"dumbbells", "barbell", "weight plates", "bench", "pull-up bar", "cable machines", "treadmill", "stationary bicycle"}
@@ -79,7 +80,7 @@ def _validate_exercise(exercise: Any, path: str, profile: Profile) -> None:
 
     equipment = exercise.get("equipment")
     equipment_values = _text_list(equipment, f"{path}.equipment", min_items=1, max_items=4) if isinstance(equipment, list) else [_text(equipment, f"{path}.equipment", maximum=100)]
-    available = _available_equipment(profile)
+    available = available_equipment(profile)
     for item in equipment_values:
         canonical = _canonical_equipment(item)
         if canonical in _ALWAYS_AVAILABLE_EQUIPMENT:
