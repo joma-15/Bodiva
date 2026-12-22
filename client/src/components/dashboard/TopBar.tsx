@@ -14,6 +14,7 @@ import type {
   PlanNotification,
   ProfileSummary,
 } from "../../lib/planView";
+import ThemeToggle from "./ThemeToggle";
 
 interface Breadcrumbs {
   parent: string;
@@ -148,6 +149,8 @@ export default function TopBar({
             <kbd>Ctrl K</kbd>
           </label>
         )}
+
+        <ThemeToggle />
 
         <div className="notifications" ref={notificationsRef}>
           <button

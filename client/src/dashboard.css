@@ -3668,3 +3668,726 @@
     font-size: 18px;
   }
 }
+
+/* ==========================================================================
+   Theme toggle
+   ========================================================================== */
+
+.theme-toggle {
+  color: var(--text-secondary);
+}
+
+.theme-toggle:hover {
+  color: var(--accent-strong);
+}
+
+.theme-toggle svg {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-toggle:hover svg {
+  transform: rotate(-14deg);
+}
+
+@media (max-width: 380px) {
+  .topbar__brand {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Dark theme
+   --------------------------------------------------------------------------
+   A soft, low-glare navy palette: never pure black, with slightly lifted
+   surfaces, muted borders and a brighter mint accent so text and controls stay
+   readable without feeling harsh in the dark.
+
+   Tokens live on html[data-theme="dark"] .app-shell; component rules below only
+   override the values that were hard-coded in the light theme.
+   ========================================================================== */
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: #0b0e18;
+}
+
+html[data-theme="dark"] body {
+  background-color: #0b0e18;
+}
+
+html[data-theme="dark"] .app-shell {
+  --bg: #0d1019;
+  --bg-soft: #111524;
+  --surface: #151a29;
+  --surface-2: #1a2033;
+  --surface-3: #222a41;
+  --border: #252c42;
+  --border-strong: #343d5a;
+
+  --ink: #eef1fb;
+  --ink-2: #d9ddef;
+  --text: #e6e9f6;
+  --text-secondary: #aab1c9;
+  --text-muted: #8089a4;
+
+  --accent: #34d399;
+  --accent-strong: #4adeb0;
+  --accent-deep: #7ef0c4;
+  --accent-bright: #6ee7b7;
+  --mint: #1b4536;
+  --mint-soft: #122c23;
+  --mint-border: #1f4a39;
+  --lime: #a3e635;
+  --lime-bright: #bef264;
+  --lime-soft: #222b12;
+  --amber: #fbbf24;
+  --amber-soft: #2c2413;
+  --blue: #60a5fa;
+  --blue-soft: #13253b;
+  --violet: #a78bfa;
+  --violet-soft: #211b38;
+  --navy: #2c3854;
+  --navy-2: #3a4767;
+
+  --shadow-card: 0 18px 40px -30px rgba(0, 0, 0, 0.9),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0 78px,
+      rgba(255, 255, 255, 0.022) 78px 124px
+    ),
+    radial-gradient(900px 520px at 92% -10%, rgba(190, 242, 100, 0.07), transparent 60%),
+    radial-gradient(780px 480px at 4% 14%, rgba(52, 211, 153, 0.06), transparent 62%),
+    linear-gradient(180deg, #0f1320 0%, #0b0e18 48%, #0d111c 100%);
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] .app-shell ::selection {
+  background: rgba(52, 211, 153, 0.3);
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .app-shell ::-webkit-scrollbar-thumb {
+  background: #2c3550;
+  background-clip: padding-box;
+}
+
+html[data-theme="dark"] .app-shell ::-webkit-scrollbar-thumb:hover {
+  background: #3b4668;
+  background-clip: padding-box;
+}
+
+/* Tone tokens (notifications & recent activity) */
+html[data-theme="dark"] .app-shell .tone-mint {
+  --tone-color: #5eead4;
+  --tone-soft: #0f2f27;
+  --tone-border: #1d4a3d;
+}
+
+html[data-theme="dark"] .app-shell .tone-lime {
+  --tone-color: #bef264;
+  --tone-soft: #232b12;
+  --tone-border: #3b4a1c;
+}
+
+html[data-theme="dark"] .app-shell .tone-blue {
+  --tone-color: #7cc4ff;
+  --tone-soft: #12283f;
+  --tone-border: #1f4266;
+}
+
+html[data-theme="dark"] .app-shell .tone-amber {
+  --tone-color: #fbbf24;
+  --tone-soft: #2c2413;
+  --tone-border: #4a3a17;
+}
+
+html[data-theme="dark"] .app-shell .tone-violet {
+  --tone-color: #c4b5fd;
+  --tone-soft: #241d3d;
+  --tone-border: #3d3160;
+}
+
+/* --------------------------------------------------------------------------
+   Dark — sidebar
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .sidebar-backdrop {
+  background: rgba(4, 6, 12, 0.62);
+}
+
+html[data-theme="dark"] .app-shell .sidebar {
+  background: #10141f;
+  box-shadow: 8px 0 34px rgba(0, 0, 0, 0.42);
+  scrollbar-color: #2c3550 transparent;
+}
+
+html[data-theme="dark"] .app-shell .brand-mark,
+html[data-theme="dark"] .app-shell .topbar__brand-mark {
+  background: linear-gradient(135deg, #303d60 0%, #1a2136 100%);
+  box-shadow:
+    0 10px 22px -12px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .app-shell .nav-item svg {
+  color: var(--text-muted);
+}
+
+html[data-theme="dark"] .app-shell .nav-item:hover svg {
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .nav-item.is-active {
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.18) 0%, rgba(52, 211, 153, 0.07) 100%);
+  color: #eafff7;
+  box-shadow:
+    inset 0 0 0 1px rgba(52, 211, 153, 0.26),
+    0 12px 24px -16px rgba(0, 0, 0, 0.8);
+}
+
+html[data-theme="dark"] .app-shell .nav-item.is-active svg {
+  color: var(--accent-bright);
+}
+
+html[data-theme="dark"] .app-shell .nav-item:disabled:hover svg {
+  color: var(--text-muted);
+}
+
+html[data-theme="dark"] .app-shell .pro-card {
+  border-color: var(--border);
+  background:
+    radial-gradient(130% 120% at 100% 0%, rgba(190, 242, 100, 0.1), transparent 58%),
+    linear-gradient(160deg, #1a2033 0%, #141928 100%);
+}
+
+html[data-theme="dark"] .app-shell .pro-card::after {
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+html[data-theme="dark"] .app-shell .pro-card__icon {
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+html[data-theme="dark"] .app-shell .pro-card__tag {
+  color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Dark — top bar
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .topbar {
+  background: rgba(13, 16, 26, 0.82);
+}
+
+html[data-theme="dark"] .app-shell .icon-btn {
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .app-shell .search {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+html[data-theme="dark"] .app-shell .search:focus-within {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14);
+}
+
+html[data-theme="dark"] .app-shell .search kbd {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+html[data-theme="dark"] .app-shell .notifications__dot {
+  border-color: #10141f;
+}
+
+html[data-theme="dark"] .app-shell .notif-panel {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="dark"] .app-shell .avatar::after {
+  border-color: #10141f;
+}
+
+/* --------------------------------------------------------------------------
+   Dark — page heading & buttons
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .page-head h1 span,
+html[data-theme="dark"] .app-shell .setup-hero h1 span {
+  color: var(--accent-bright);
+}
+
+html[data-theme="dark"] .app-shell .btn-primary {
+  background: linear-gradient(135deg, #3a4769 0%, #28324e 100%);
+  box-shadow:
+    0 14px 26px -16px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="dark"] .app-shell .btn-primary:hover {
+  background: linear-gradient(135deg, #46547c 0%, #323d5c 100%);
+  box-shadow:
+    0 16px 28px -16px rgba(0, 0, 0, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+html[data-theme="dark"] .app-shell .btn-ghost {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+html[data-theme="dark"] .app-shell .btn-ghost:hover {
+  border-color: #4a5677;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* --------------------------------------------------------------------------
+   Dark — stat cards
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .stat-card {
+  border-color: var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+html[data-theme="dark"] .app-shell .stat-card:hover {
+  border-color: var(--border-strong);
+  box-shadow:
+    0 20px 42px -30px rgba(0, 0, 0, 0.95),
+    0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="dark"] .app-shell .stat-card--amber {
+  --stat-tone: #fbbf24;
+  --stat-tone-soft: rgba(251, 191, 36, 0.12);
+  --stat-tone-border: rgba(251, 191, 36, 0.28);
+}
+
+html[data-theme="dark"] .app-shell .stat-card--mint {
+  --stat-tone: #34d399;
+  --stat-tone-soft: rgba(52, 211, 153, 0.12);
+  --stat-tone-border: rgba(52, 211, 153, 0.28);
+}
+
+html[data-theme="dark"] .app-shell .stat-card--blue {
+  --stat-tone: #60a5fa;
+  --stat-tone-soft: rgba(96, 165, 250, 0.12);
+  --stat-tone-border: rgba(96, 165, 250, 0.28);
+}
+
+html[data-theme="dark"] .app-shell .stat-card--lime {
+  --stat-tone: #a3e635;
+  --stat-tone-soft: rgba(163, 230, 53, 0.12);
+  --stat-tone-border: rgba(163, 230, 53, 0.28);
+}
+
+html[data-theme="dark"] .app-shell .stat-card__trend {
+  border-color: var(--mint-border);
+  background: var(--mint-soft);
+  color: var(--accent-strong);
+}
+
+/* --------------------------------------------------------------------------
+   Dark — cards, pills, progress, chart
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .card {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+html[data-theme="dark"] .app-shell .pill--muted {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+html[data-theme="dark"] .app-shell .progress {
+  background: #242b40;
+}
+
+html[data-theme="dark"] .app-shell .segmented {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+html[data-theme="dark"] .app-shell .segmented button.is-active {
+  background: var(--surface-3);
+  color: var(--ink);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.35),
+    0 0 0 1px var(--border-strong);
+}
+
+html[data-theme="dark"] .app-shell .chart__grid {
+  border-bottom-color: var(--border);
+  background-image: linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.055) 1px,
+    transparent 1px
+  );
+}
+
+html[data-theme="dark"] .app-shell .chart__bar {
+  background: linear-gradient(180deg, #6ee7b7 0%, #34d399 45%, #10b981 100%);
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.25);
+}
+
+html[data-theme="dark"] .app-shell .chart__bar::after {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent 48%);
+  opacity: 0.5;
+}
+
+html[data-theme="dark"] .app-shell .chart__col.is-today .chart__bar {
+  background: linear-gradient(180deg, #d9f99d 0%, #bef264 45%, #84cc16 100%);
+  box-shadow:
+    0 10px 24px -12px rgba(163, 230, 53, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+html[data-theme="dark"] .app-shell .chart__col.is-today .chart__bar::after {
+  opacity: 0.35;
+}
+
+html[data-theme="dark"] .app-shell .chart__tooltip {
+  background: #0a0d15;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="dark"] .app-shell .chart__tooltip::after {
+  border-top-color: #0a0d15;
+}
+
+html[data-theme="dark"] .app-shell .chart-foot {
+  border-top-color: var(--border);
+}
+
+html[data-theme="dark"] .app-shell .chart-foot__legend i {
+  background: linear-gradient(180deg, #6ee7b7, #10b981);
+}
+
+/* --------------------------------------------------------------------------
+   Dark — today's workout
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .workout-banner {
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 44px -28px rgba(0, 0, 0, 0.9);
+}
+
+html[data-theme="dark"] .app-shell .workout-list li {
+  border-bottom-color: var(--border);
+}
+
+html[data-theme="dark"] .app-shell .workout-list li:last-child {
+  border-bottom-color: transparent;
+}
+
+html[data-theme="dark"] .app-shell .workout-list__num {
+  border-color: var(--border);
+}
+
+html[data-theme="dark"] .app-shell .workout-list__weight {
+  background: var(--surface-3);
+}
+
+/* --------------------------------------------------------------------------
+   Dark — daily goals
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .goals-summary {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+html[data-theme="dark"] .app-shell .goal-ring__track {
+  stroke: #29314a;
+}
+
+html[data-theme="dark"] .app-shell .goal--amber {
+  --goal-color: #fbbf24;
+  --goal-soft: rgba(251, 191, 36, 0.14);
+}
+
+html[data-theme="dark"] .app-shell .goal--blue {
+  --goal-color: #60a5fa;
+  --goal-soft: rgba(96, 165, 250, 0.14);
+}
+
+html[data-theme="dark"] .app-shell .goal--lime {
+  --goal-color: #a3e635;
+  --goal-soft: rgba(163, 230, 53, 0.14);
+}
+
+html[data-theme="dark"] .app-shell .goal--mint {
+  --goal-color: #34d399;
+  --goal-soft: rgba(52, 211, 153, 0.14);
+}
+
+/* --------------------------------------------------------------------------
+   Dark — recent activity, footer, toast
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .activity-count {
+  border-color: var(--border);
+}
+
+html[data-theme="dark"] .app-shell .filter-chip.is-active {
+  border-color: var(--navy);
+  background: var(--navy);
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme="dark"] .app-shell .activity-item {
+  border-bottom-color: var(--border);
+}
+
+html[data-theme="dark"] .app-shell .activity-item:hover {
+  background: var(--surface-2);
+}
+
+html[data-theme="dark"] .app-shell .activity-more {
+  border-top-color: var(--border);
+}
+
+html[data-theme="dark"] .app-shell .activity-empty__icon {
+  border-color: var(--border);
+}
+
+html[data-theme="dark"] .app-shell .dashboard-footer {
+  border-top-color: var(--border);
+}
+
+html[data-theme="dark"] .app-shell .toast {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+html[data-theme="dark"] .app-shell .toast__icon {
+  background: var(--mint-soft);
+}
+
+/* --------------------------------------------------------------------------
+   Dark — AI plan pieces
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .plan-pill {
+  border-color: var(--mint-border);
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.16), rgba(52, 211, 153, 0.07));
+  color: var(--accent-deep);
+}
+
+html[data-theme="dark"] .app-shell .session-tab {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+html[data-theme="dark"] .app-shell .session-tab:hover {
+  background: var(--surface-2);
+}
+
+html[data-theme="dark"] .app-shell .session-tab.is-active {
+  border-color: var(--navy);
+  background: var(--navy);
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme="dark"] .app-shell .goals-note {
+  border-color: var(--border);
+  background: linear-gradient(150deg, rgba(18, 44, 35, 0.6) 0%, var(--surface) 100%);
+}
+
+html[data-theme="dark"] .app-shell .goals-note__icon {
+  background: var(--mint-soft);
+}
+
+/* --------------------------------------------------------------------------
+   Dark — Setup Profile
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .setup-card {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+html[data-theme="dark"] .app-shell .setup-card__form {
+  scrollbar-color: #2c3550 transparent;
+}
+
+html[data-theme="dark"] .app-shell .setup-card__form::-webkit-scrollbar-thumb {
+  background: #2c3550;
+}
+
+html[data-theme="dark"] .app-shell .setup-hero {
+  border-color: var(--border);
+  background:
+    radial-gradient(110% 80% at 100% 0%, rgba(190, 242, 100, 0.1), transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, rgba(52, 211, 153, 0.1), transparent 60%),
+    linear-gradient(165deg, #171d2f 0%, #10141f 55%, #131826 100%);
+}
+
+html[data-theme="dark"] .app-shell .setup-hero__stripes {
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 66px,
+    rgba(255, 255, 255, 0.035) 66px 112px
+  );
+  opacity: 0.7;
+}
+
+html[data-theme="dark"] .app-shell .setup-hero__glow {
+  background: radial-gradient(circle, rgba(52, 211, 153, 0.16), transparent 68%);
+}
+
+html[data-theme="dark"] .app-shell .setup-hero__art img {
+  filter: brightness(1.06) contrast(1.03);
+}
+
+html[data-theme="dark"] .app-shell .setup-hero__fade {
+  background: linear-gradient(
+    to top,
+    #131826 10%,
+    rgba(19, 24, 38, 0.86) 46%,
+    transparent 100%
+  );
+}
+
+html[data-theme="dark"] .app-shell .setup-hero__eyebrow {
+  border-color: var(--mint-border);
+  background: rgba(16, 21, 34, 0.72);
+  color: var(--accent-strong);
+}
+
+html[data-theme="dark"] .app-shell .setup-hero__rule {
+  background: var(--accent);
+}
+
+html[data-theme="dark"] .app-shell .setup-feature__icon {
+  border-color: var(--border-strong);
+  background: rgba(21, 26, 41, 0.85);
+  color: var(--accent-bright);
+  box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.8);
+}
+
+html[data-theme="dark"] .app-shell .setup-label__icon,
+html[data-theme="dark"] .app-shell .field__label-icon {
+  color: var(--text-muted);
+}
+
+html[data-theme="dark"] .app-shell .choice-card,
+html[data-theme="dark"] .app-shell .goal-card {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+}
+
+html[data-theme="dark"] .app-shell .choice-card:hover,
+html[data-theme="dark"] .app-shell .goal-card:hover {
+  border-color: #46527a;
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .choice-card.is-selected,
+html[data-theme="dark"] .app-shell .goal-card.is-selected {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(18, 44, 35, 0.55);
+  color: var(--ink);
+  box-shadow:
+    0 12px 28px -20px rgba(0, 0, 0, 0.9),
+    inset 0 0 0 1px rgba(52, 211, 153, 0.18);
+}
+
+html[data-theme="dark"] .app-shell .choice-card__check,
+html[data-theme="dark"] .app-shell .goal-card__check {
+  background: var(--accent);
+  color: #06281e;
+  box-shadow: 0 5px 12px -5px rgba(52, 211, 153, 0.6);
+}
+
+html[data-theme="dark"] .app-shell .goal-card__check {
+  border-color: var(--surface);
+}
+
+html[data-theme="dark"] .app-shell .goal-card__art {
+  color: #8b93ad;
+}
+
+html[data-theme="dark"] .app-shell .goal-card.is-selected .goal-card__art {
+  background: var(--mint-soft);
+  color: var(--accent-strong);
+}
+
+html[data-theme="dark"] .app-shell .field-control {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+html[data-theme="dark"] .app-shell .field-control:focus-within {
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14);
+}
+
+html[data-theme="dark"] .app-shell .field-select option,
+html[data-theme="dark"] .app-shell .field-unit option {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
+html[data-theme="dark"] .app-shell .field-textarea {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+html[data-theme="dark"] .app-shell .field-textarea:focus {
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14);
+}
+
+html[data-theme="dark"] .app-shell .form-error {
+  border-color: #5b2a33;
+  background: #341a20;
+  color: #fca5a5;
+}
+
+/* --------------------------------------------------------------------------
+   Dark — plan generation loader
+   -------------------------------------------------------------------------- */
+
+html[data-theme="dark"] .app-shell .plan-loader__pulse::before {
+  background: rgba(52, 211, 153, 0.16);
+}
+
+html[data-theme="dark"] .app-shell .plan-loader__pulse::after {
+  background: linear-gradient(135deg, #173a2e, #0f2a22);
+}
+
+html[data-theme="dark"] .app-shell .plan-step__dot {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+
+html[data-theme="dark"] .app-shell .plan-step.is-complete .plan-step__dot {
+  color: #06281e;
+}

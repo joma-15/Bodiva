@@ -1,5 +1,18 @@
 @import "tailwindcss";
 
+html {
+  background-color: #f6f7fc;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: #0b0e18;
+}
+
+body {
+  min-width: 320px;
+}
+
 /* Hide number-input spinners for a cleaner look */
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
@@ -20,4 +33,7 @@ input[type="number"] {
 .overflow-y-auto::-webkit-scrollbar-thumb {
   background: #d1d5db;
   border-radius: 2px;
+}
+html[data-theme="dark"] .overflow-y-auto::-webkit-scrollbar-thumb {
+  background: #2b3450;
 }
