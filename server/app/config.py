@@ -14,3 +14,8 @@ class Config:
     # OPENAI_* fallbacks preserve local setups created before Groq was selected.
     GROQ_API_KEY = os.getenv("GROQ_API_KEY", os.getenv("OPENAI_API_KEY", ""))
     GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+    # Conservative defaults make structured plans more repeatable. Deployments
+    # may tune these without changing application code.
+    GROQ_TEMPERATURE = float(os.getenv("GROQ_TEMPERATURE", "0.2"))
+    GROQ_MAX_OUTPUT_TOKENS = int(os.getenv("GROQ_MAX_OUTPUT_TOKENS", "6000"))
+    GROQ_TIMEOUT_SECONDS = int(os.getenv("GROQ_TIMEOUT_SECONDS", "45"))

@@ -6,6 +6,16 @@ export interface Exercise {
   sets: string;
   reps: string;
   note: string;
+  primaryMuscles?: string[];
+  secondaryMuscles?: string[];
+  rest?: string;
+  difficulty?: string;
+  equipment?: string[];
+  instructions?: string[];
+  techniqueGuidance?: string[];
+  commonMistakes?: string[];
+  easierAlternative?: string;
+  harderAlternative?: string;
 }
 
 export interface Recommendation {
@@ -13,7 +23,7 @@ export interface Recommendation {
   summary: string;
   workoutPlan: {
     frequency: string;
-    sessions: { day: string; focus: string; duration: string; exercises: Exercise[] }[];
+    sessions: { day: string; focus: string; duration: string; warmup?: string[]; cooldown?: string[]; exercises: Exercise[] }[];
     progression: string;
   };
   nutritionPlan: {
@@ -21,7 +31,7 @@ export interface Recommendation {
     calorieGuidance: string;
     proteinGuidance: string;
     habits: string[];
-    sampleDay: { meal: string; idea: string }[];
+    sampleDay: { meal: string; idea: string; ingredients?: { name: string; portion: string }[]; estimatedCalories?: string; protein?: string; carbs?: string; fats?: string; preparation?: string; affordableAlternative?: string }[];
   };
   recoveryTips: string[];
   safetyNote: string;
@@ -119,7 +129,7 @@ export default function RecommendationPage({ plan, onStartOver }: Recommendation
               <div className="mt-6 grid gap-5 md:grid-cols-[minmax(180px,.72fr)_1fr]">
                 <WorkoutIllustration />
                 <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.16em] text-[#8e8fa5]">{activeSession.day}</p><h3 className="mt-1 text-2xl font-extrabold tracking-tight text-[#18182d]">{activeSession.focus}</h3><p className="mt-2 text-sm leading-6 text-[#696a80]">{plan.workoutPlan.progression}</p>
-                  <div className="mt-4 divide-y divide-[#ececf3]">{activeSession.exercises.slice(0, 5).map((exercise, index) => <div key={`${exercise.name}-${index}`} className="flex items-center gap-3 py-3"><span className="h-5 w-5 shrink-0 rounded-full border-2 border-[#afb1c4]" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-[#23233a]">{exercise.name}</p>{exercise.note && <p className="truncate text-xs text-[#85869a]">{exercise.note}</p>}</div><span className="shrink-0 rounded-full bg-[#f0f0f6] px-3 py-1 text-xs font-bold text-[#34354b]">{exercise.sets} × {exercise.reps}</span></div>)}</div>
+                  <div className="mt-4 divide-y divide-[#ececf3]">{activeSession.exercises.map((exercise, index) => <div key={`${exercise.name}-${index}`} className="py-3"><div className="flex items-center gap-3"><span className="h-5 w-5 shrink-0 rounded-full border-2 border-[#afb1c4]" /><div className="min-w-0 flex-1"><p className="text-sm font-semibold text-[#23233a]">{exercise.name}</p><p className="text-xs text-[#85869a]">{[exercise.primaryMuscles?.join(", "), exercise.rest && `rest ${exercise.rest}`, exercise.note].filter(Boolean).join(" · ")}</p></div><span className="shrink-0 rounded-full bg-[#f0f0f6] px-3 py-1 text-xs font-bold text-[#34354b]">{exercise.sets} × {exercise.reps}</span></div>{exercise.instructions?.length ? <details className="ml-8 mt-2 text-xs leading-5 text-[#65667c]"><summary className="cursor-pointer font-semibold text-[#45465e]">Technique, tips & alternatives</summary><ol className="ml-4 mt-1 list-decimal">{exercise.instructions.map((instruction) => <li key={instruction}>{instruction}</li>)}</ol>{exercise.commonMistakes?.length ? <p className="mt-1"><strong>Watch for:</strong> {exercise.commonMistakes.join(" ")}</p> : null}{exercise.easierAlternative ? <p><strong>Easier:</strong> {exercise.easierAlternative}</p> : null}{exercise.harderAlternative ? <p><strong>Harder:</strong> {exercise.harderAlternative}</p> : null}</details> : null}</div>)}</div>
                   <button onClick={nextSession} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#1c1b33] py-3 text-sm font-semibold text-white transition hover:bg-[#30304f]"><Play size={15} fill="currentColor" aria-hidden="true" />{sessions.length > 1 ? "Start Workout / Next Session" : "Start Workout"}</button>
                 </div>
               </div>

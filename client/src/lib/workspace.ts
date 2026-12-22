@@ -1,273 +1,183 @@
 import type { Recommendation } from "../pages/RecommendationPage";
 
-/** Profile values collected by the Setup Profile form. */
+/** The browser-side version of the validated API profile. Optional values stay
+ * optional: a blank is never converted into a default fact. */
 export interface SetupProfile {
   gender: "male" | "female" | "other";
   age: string;
   height: string;
-  heightUnit: string;
+  heightUnit: "cm" | "ft";
+  heightFt?: string;
+  heightIn?: string;
   weight: string;
-  weightUnit: string;
+  weightUnit: "kg" | "lbs";
   activityLevel: string;
   goal: string;
+  targetWeight?: string;
+  bodyFatPercent?: string;
+  waistCircumferenceCm?: string;
+  hipCircumferenceCm?: string;
+  physiqueDescription?: string;
+  physiqueFocus?: string[];
+  recentWeightChange?: string;
+  goalPriority?: string;
+  targetOutcome?: string;
+  desiredTimeline?: string;
+  motivation?: string;
+  priorityMuscleGroups?: string[];
+  enduranceActivities?: string[];
+  experienceLevel?: string;
+  exerciseHistory?: string;
+  structuredProgramExperience?: string;
+  consistency?: string;
+  techniqueConfidence?: string;
+  dailyLifestyle?: string;
+  dailySteps?: string;
+  sittingHours?: string;
+  activeOccupation?: string;
+  sportsActivities?: string[];
+  workoutLocation?: string;
+  equipment?: string[];
+  spaceAvailable?: string;
+  gymAccess?: string;
+  equipmentLimitations?: string;
+  dislikedExercises?: string[];
+  workoutDaysPerWeek?: string;
+  sessionDuration?: string;
+  preferredWorkoutTime?: string;
+  trainingStyle?: string;
+  unavailableDays?: string[];
+  healthDisclosure?: string;
+  limitationsDescription?: string;
+  painfulMovements?: string[];
+  professionalRestrictions?: string;
+  pregnancyOrBreastfeeding?: boolean;
+  eatingDisorderConcern?: boolean;
+  sleepHours?: string;
+  sleepQuality?: string;
+  stressLevel?: string;
+  energyLevel?: string;
+  recoveryExperience?: string;
+  excessiveFatigue?: string;
+  eatingPattern?: string[];
+  mealsPerDay?: string;
+  breakfastHabit?: string;
+  sugaryDrinkFrequency?: string;
+  fastFoodFrequency?: string;
+  vegetableFrequency?: string;
+  proteinFoodFrequency?: string;
+  waterIntake?: string;
+  dietaryPattern?: string;
+  allergies?: string[];
+  intolerances?: string[];
+  avoidedFoods?: string[];
+  dislikedFoods?: string[];
+  preferredProteins?: string[];
+  preferredCarbs?: string[];
+  preferredCuisines?: string[];
+  cookingAbility?: string;
+  cookingEquipment?: string[];
+  quickMealsNeeded?: string;
+  foodBudget?: string;
+  cooksAtHome?: string;
+  preparedMeals?: string;
+  refrigeration?: string;
+  affordableProteinAccess?: string;
+  country?: string;
+  biggestDifficulty?: string;
+  communicationPreference?: string;
+  mealVarietyPreference?: string;
+  progressionPreference?: string;
   additionalInfo: string;
 }
 
-export interface StoredWorkspace {
-  profile: SetupProfile | null;
-  plan: Recommendation | null;
-}
+export interface StoredWorkspace { profile: SetupProfile | null; plan: Recommendation | null; }
 
-/** Versioned key: plans saved by older builds must not unlock the workspace. */
-const STORAGE_KEY = "bodiva.workspace.v2";
-const LEGACY_STORAGE_KEYS = ["bodiva.workspace.v1"];
-
-const VALID_GENDERS = ["male", "female", "other"] as const;
-const VALID_HEIGHT_UNITS = ["cm", "ft"];
-const VALID_WEIGHT_UNITS = ["kg", "lbs"];
-const VALID_ACTIVITY_LEVELS = [
-  "sedentary",
-  "lightly-active",
-  "moderately-active",
-  "very-active",
-  "extra-active",
-];
-const VALID_GOALS = [
-  "lean-fit",
-  "muscle-gain",
-  "weight-loss",
-  "athletic",
-  "build-bulk",
-];
-
-function asString(value: unknown): string {
-  if (typeof value === "string") return value.trim();
-  if (typeof value === "number" && Number.isFinite(value)) return String(value);
-  return "";
-}
+const STORAGE_KEY = "bodiva.workspace.v3";
+const LEGACY_STORAGE_KEYS = ["bodiva.workspace.v1", "bodiva.workspace.v2"];
+const ACTIVITY = ["sedentary", "lightly-active", "moderately-active", "very-active", "extra-active"];
+const GOAL_MAP: Record<string, string> = {
+  "weight-loss": "lose-body-fat", "muscle-gain": "build-muscle", "lean-fit": "get-lean-defined",
+  athletic: "athletic-performance", "build-bulk": "build-muscle",
+};
+const GOALS = ["lose-body-fat", "build-muscle", "get-lean-defined", "improve-strength", "improve-endurance", "overall-fitness", "maintain-physique", "athletic-performance"];
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
+}
+function asString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : typeof value === "number" && Number.isFinite(value) ? String(value) : "";
+}
+function asStrings(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(asString).filter(Boolean).slice(0, 20) : [];
+}
+function optionalStrings(raw: Record<string, unknown>, keys: readonly string[], destination: Record<string, unknown>) {
+  keys.forEach((key) => { const value = asStrings(raw[key]); if (value.length) destination[key] = value; });
+}
+function optionalText(raw: Record<string, unknown>, keys: readonly string[], destination: Record<string, unknown>) {
+  keys.forEach((key) => { const value = asString(raw[key]); if (value) destination[key] = value.slice(0, 1000); });
 }
 
-function asStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => asString(item))
-    .filter((item) => item.length > 0);
-}
-
-type DailyTargets = {
-  calories?: string;
-  protein?: string;
-  carbs?: string;
-  fats?: string;
-  water?: string;
-};
-
-function normalizeDailyTargets(value: unknown): DailyTargets {
-  const raw = asRecord(value);
-  const targets: DailyTargets = {};
-  if (!raw) return targets;
-
-  for (const key of ["calories", "protein", "carbs", "fats", "water"] as const) {
-    const target = asString(raw[key]);
-    if (target) targets[key] = target;
-  }
-  return targets;
-}
-
-function normalizeSampleDay(value: unknown): { meal: string; idea: string }[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => asRecord(item))
-    .filter((item): item is Record<string, unknown> => item !== null)
-    .map((item) => ({
-      meal: asString(item.meal) || "Meal",
-      idea: asString(item.idea),
-    }))
-    .filter((item) => item.idea.length > 0);
-}
-
-/**
- * Validate a stored or submitted profile. The workspace is only unlocked when
- * a complete, valid profile exists alongside the AI plan.
- */
 export function normalizeProfile(raw: unknown): SetupProfile | null {
   const candidate = asRecord(raw);
   if (!candidate) return null;
-
   const gender = asString(candidate.gender).toLowerCase();
-  if (!VALID_GENDERS.includes(gender as (typeof VALID_GENDERS)[number])) {
-    return null;
-  }
-
-  const ageRaw = asString(candidate.age);
-  const age = Number(ageRaw);
-  if (!ageRaw || !Number.isFinite(age) || age < 18 || age > 100) return null;
-
-  const heightRaw = asString(candidate.height);
-  const height = Number(heightRaw);
+  const age = Number(asString(candidate.age));
+  const height = Number(asString(candidate.height));
+  const weight = Number(asString(candidate.weight));
   const heightUnit = asString(candidate.heightUnit).toLowerCase();
-  if (!heightRaw || !Number.isFinite(height) || !VALID_HEIGHT_UNITS.includes(heightUnit)) {
-    return null;
-  }
-  const heightValid =
-    heightUnit === "cm" ? height >= 50 && height <= 300 : height >= 2 && height <= 10;
-  if (!heightValid) return null;
-
-  const weightRaw = asString(candidate.weight);
-  const weight = Number(weightRaw);
   const weightUnit = asString(candidate.weightUnit).toLowerCase();
-  if (
-    !weightRaw ||
-    !Number.isFinite(weight) ||
-    weight < 20 ||
-    weight > 700 ||
-    !VALID_WEIGHT_UNITS.includes(weightUnit)
-  ) {
-    return null;
-  }
-
   const activityLevel = asString(candidate.activityLevel).toLowerCase();
-  if (!VALID_ACTIVITY_LEVELS.includes(activityLevel)) return null;
-
-  const goal = asString(candidate.goal).toLowerCase();
-  if (!VALID_GOALS.includes(goal)) return null;
-
-  return {
-    gender: gender as SetupProfile["gender"],
-    age: ageRaw,
-    height: heightRaw,
-    heightUnit,
-    weight: weightRaw,
-    weightUnit,
-    activityLevel,
-    goal,
-    additionalInfo: asString(candidate.additionalInfo).slice(0, 1000),
-  };
+  const rawGoal = asString(candidate.goal).toLowerCase();
+  const goal = GOAL_MAP[rawGoal] ?? rawGoal;
+  const heightValid = heightUnit === "cm" ? height >= 50 && height <= 300 : height >= 2 && height <= 10;
+  if (!(gender === "male" || gender === "female" || gender === "other") || !Number.isInteger(age) || age < 18 || age > 100 || !heightValid || !["kg", "lbs"].includes(weightUnit) || weight < 20 || weight > 700 || !ACTIVITY.includes(activityLevel) || !GOALS.includes(goal)) return null;
+  const profile: Record<string, unknown> = { gender, age: String(age), height: String(height), heightUnit, weight: String(weight), weightUnit, activityLevel, goal, additionalInfo: asString(candidate.additionalInfo).slice(0, 1000) };
+  optionalText(candidate, ["heightFt", "heightIn", "targetWeight", "bodyFatPercent", "waistCircumferenceCm", "hipCircumferenceCm", "physiqueDescription", "recentWeightChange", "goalPriority", "targetOutcome", "desiredTimeline", "motivation", "experienceLevel", "exerciseHistory", "structuredProgramExperience", "consistency", "techniqueConfidence", "dailyLifestyle", "dailySteps", "sittingHours", "activeOccupation", "workoutLocation", "spaceAvailable", "gymAccess", "equipmentLimitations", "workoutDaysPerWeek", "sessionDuration", "preferredWorkoutTime", "trainingStyle", "healthDisclosure", "limitationsDescription", "professionalRestrictions", "sleepHours", "sleepQuality", "stressLevel", "energyLevel", "recoveryExperience", "excessiveFatigue", "mealsPerDay", "breakfastHabit", "sugaryDrinkFrequency", "fastFoodFrequency", "vegetableFrequency", "proteinFoodFrequency", "waterIntake", "dietaryPattern", "cookingAbility", "quickMealsNeeded", "foodBudget", "cooksAtHome", "preparedMeals", "refrigeration", "affordableProteinAccess", "country", "biggestDifficulty", "communicationPreference", "mealVarietyPreference", "progressionPreference"], profile);
+  optionalStrings(candidate, ["physiqueFocus", "priorityMuscleGroups", "enduranceActivities", "sportsActivities", "equipment", "dislikedExercises", "unavailableDays", "painfulMovements", "eatingPattern", "allergies", "intolerances", "avoidedFoods", "dislikedFoods", "preferredProteins", "preferredCarbs", "preferredCuisines", "cookingEquipment"], profile);
+  if (typeof candidate.pregnancyOrBreastfeeding === "boolean") profile.pregnancyOrBreastfeeding = candidate.pregnancyOrBreastfeeding;
+  if (typeof candidate.eatingDisorderConcern === "boolean") profile.eatingDisorderConcern = candidate.eatingDisorderConcern;
+  return profile as unknown as SetupProfile;
 }
 
-/**
- * Coerce whatever the AI model returned into the complete `Recommendation`
- * shape the workspace relies on. Missing nutrition or safety sections fall
- * back to safe empty values (never demo data) while an unusable workout plan
- * returns null so the form can ask the user to try again.
- */
+function normalizeTargets(value: unknown): Recommendation["nutritionPlan"]["dailyTargets"] {
+  const raw = asRecord(value) ?? {}; const result: Record<string, string> = {};
+  ["calories", "protein", "carbs", "fats", "water"].forEach((key) => { const text = asString(raw[key]); if (text) result[key] = text; });
+  return result;
+}
+
 export function normalizeRecommendation(raw: unknown): Recommendation | null {
-  const candidate = asRecord(raw);
-  if (!candidate) return null;
-
-  const workout = asRecord(candidate.workoutPlan);
-  if (!workout) return null;
-
-  const rawSessions = Array.isArray(workout.sessions) ? workout.sessions : [];
-  const sessions = rawSessions
-    .map((item, sessionIndex) => {
-      const session = asRecord(item);
-      if (!session) return null;
-
-      const exercises = (Array.isArray(session.exercises) ? session.exercises : [])
-        .map((rawExercise) => {
-          const exercise = asRecord(rawExercise);
-          if (!exercise) return null;
-          const name = asString(exercise.name);
-          if (!name) return null;
-
-          return {
-            name,
-            sets: asString(exercise.sets) || "3",
-            reps: asString(exercise.reps) || "10-12",
-            note: asString(exercise.note),
-          };
-        })
-        .filter((exercise): exercise is NonNullable<typeof exercise> => exercise !== null);
-
-      if (exercises.length === 0) return null;
-
-      return {
-        day: asString(session.day) || `Day ${sessionIndex + 1}`,
-        focus: asString(session.focus) || "Full-body session",
-        duration: asString(session.duration) || "30 min",
-        exercises,
-      };
-    })
-    .filter((session): session is NonNullable<typeof session> => session !== null);
-
-  if (sessions.length === 0) return null;
-
+  const candidate = asRecord(raw); const workout = candidate && asRecord(candidate.workoutPlan);
+  if (!candidate || !workout || !Array.isArray(workout.sessions)) return null;
+  const sessions = workout.sessions.map((rawSession, index) => {
+    const session = asRecord(rawSession); if (!session || !Array.isArray(session.exercises)) return null;
+    const exercises = session.exercises.map((rawExercise) => {
+      const exercise = asRecord(rawExercise); const name = exercise && asString(exercise.name); if (!exercise || !name) return null;
+      return { name, sets: asString(exercise.sets) || "—", reps: asString(exercise.reps) || "—", note: asString(exercise.note) || asString(exercise.rest), primaryMuscles: asStrings(exercise.primaryMuscles), secondaryMuscles: asStrings(exercise.secondaryMuscles), rest: asString(exercise.rest), difficulty: asString(exercise.difficulty), equipment: Array.isArray(exercise.equipment) ? asStrings(exercise.equipment) : asString(exercise.equipment) ? [asString(exercise.equipment)] : [], instructions: asStrings(exercise.instructions), techniqueGuidance: asStrings(exercise.techniqueGuidance), commonMistakes: asStrings(exercise.commonMistakes), easierAlternative: asString(exercise.easierAlternative), harderAlternative: asString(exercise.harderAlternative) };
+    }).filter((exercise): exercise is NonNullable<typeof exercise> => exercise !== null);
+    return exercises.length ? { day: asString(session.day) || `Day ${index + 1}`, focus: asString(session.focus) || "Workout session", duration: asString(session.duration) || "Your pace", warmup: asStrings(session.warmup), cooldown: asStrings(session.cooldown), exercises } : null;
+  }).filter((session): session is NonNullable<typeof session> => session !== null);
+  if (!sessions.length) return null;
   const nutrition = asRecord(candidate.nutritionPlan) ?? {};
-  const frequency =
-    asString(workout.frequency) ||
-    `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"} per week`;
-
-  return {
-    headline: asString(candidate.headline) || "Your Personalized Plan",
-    summary:
-      asString(candidate.summary) ||
-      "Your AI plan is ready. Let's build a healthier, stronger you.",
-    workoutPlan: {
-      frequency,
-      sessions,
-      progression: asString(workout.progression),
-    },
-    nutritionPlan: {
-      dailyTargets: normalizeDailyTargets(nutrition.dailyTargets),
-      calorieGuidance: asString(nutrition.calorieGuidance),
-      proteinGuidance: asString(nutrition.proteinGuidance),
-      habits: asStringArray(nutrition.habits),
-      sampleDay: normalizeSampleDay(nutrition.sampleDay),
-    },
-    recoveryTips: asStringArray(candidate.recoveryTips),
-    safetyNote: asString(candidate.safetyNote),
-  };
+  const sampleDay = Array.isArray(nutrition.sampleDay) ? nutrition.sampleDay.map((rawMeal) => { const meal = asRecord(rawMeal); if (!meal) return null; const idea = asString(meal.idea); return idea ? { meal: asString(meal.meal) || "Meal", idea, ingredients: Array.isArray(meal.ingredients) ? meal.ingredients.map(asRecord).filter((ingredient): ingredient is Record<string, unknown> => ingredient !== null).map((ingredient) => ({ name: asString(ingredient.name), portion: asString(ingredient.portion) })).filter((ingredient) => ingredient.name) : [], estimatedCalories: asString(meal.estimatedCalories), protein: asString(meal.protein), carbs: asString(meal.carbs), fats: asString(meal.fats), preparation: asString(meal.preparation), affordableAlternative: asString(meal.affordableAlternative) } : null; }).filter((meal): meal is NonNullable<typeof meal> => meal !== null) : [];
+  return { headline: asString(candidate.headline) || "Your Personalized Plan", summary: asString(candidate.summary) || "Your plan is ready.", workoutPlan: { frequency: asString(workout.frequency) || `${sessions.length} sessions per week`, sessions, progression: asString(workout.progression) }, nutritionPlan: { dailyTargets: normalizeTargets(nutrition.dailyTargets), calorieGuidance: asString(nutrition.calorieGuidance), proteinGuidance: asString(nutrition.proteinGuidance), habits: asStrings(nutrition.habits), sampleDay }, recoveryTips: asStrings(candidate.recoveryTips), safetyNote: asString(candidate.safetyNote) };
 }
 
-/**
- * Load the saved profile + AI plan so the workspace keeps its plan after a
- * refresh. Anything missing, legacy, corrupt or incomplete falls back to the
- * locked Setup Profile state.
- */
 export function loadWorkspace(): StoredWorkspace {
   if (typeof window === "undefined") return { profile: null, plan: null };
-
   try {
-    for (const legacyKey of LEGACY_STORAGE_KEYS) {
-      window.localStorage.removeItem(legacyKey);
-    }
-
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { profile: null, plan: null };
-
-    const parsed = JSON.parse(raw) as Partial<StoredWorkspace> | null;
-    const profile = normalizeProfile(parsed?.profile);
-    const plan = normalizeRecommendation(parsed?.plan);
-    if (!profile || !plan) {
-      window.localStorage.removeItem(STORAGE_KEY);
-      return { profile: null, plan: null };
-    }
-
+    const key = [STORAGE_KEY, ...LEGACY_STORAGE_KEYS].find((item) => window.localStorage.getItem(item));
+    if (!key) return { profile: null, plan: null };
+    const parsed = JSON.parse(window.localStorage.getItem(key) || "null") as Partial<StoredWorkspace> | null;
+    const profile = normalizeProfile(parsed?.profile); const plan = normalizeRecommendation(parsed?.plan);
+    LEGACY_STORAGE_KEYS.forEach((legacy) => window.localStorage.removeItem(legacy));
+    if (!profile || !plan) { window.localStorage.removeItem(STORAGE_KEY); return { profile: null, plan: null }; }
+    if (key !== STORAGE_KEY) window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 3, profile, plan }));
     return { profile, plan };
-  } catch {
-    return { profile: null, plan: null };
-  }
+  } catch { return { profile: null, plan: null }; }
 }
 
 export function saveWorkspace(workspace: StoredWorkspace): void {
   if (typeof window === "undefined") return;
-
-  try {
-    const profile = normalizeProfile(workspace.profile);
-    const plan = normalizeRecommendation(workspace.plan);
-    if (!profile || !plan) return;
-
-    window.localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify({ version: 2, profile, plan }),
-    );
-  } catch {
-    /* Storage unavailable (private mode / quota) — workspace stays in memory. */
-  }
+  try { const profile = normalizeProfile(workspace.profile); const plan = normalizeRecommendation(workspace.plan); if (profile && plan) window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 3, profile, plan })); } catch { /* Storage may be unavailable. */ }
 }

@@ -12,7 +12,11 @@ def create_app(config_object: type[Config] = Config) -> Flask:
     app.config.from_object(config_object)
 
     generator = GroqRecommendationGenerator(
-        api_key=app.config["GROQ_API_KEY"], model=app.config["GROQ_MODEL"]
+        api_key=app.config["GROQ_API_KEY"],
+        model=app.config["GROQ_MODEL"],
+        temperature=app.config["GROQ_TEMPERATURE"],
+        max_output_tokens=app.config["GROQ_MAX_OUTPUT_TOKENS"],
+        timeout_seconds=app.config["GROQ_TIMEOUT_SECONDS"],
     )
     app.extensions["generate_recommendation"] = GenerateRecommendation(generator)
     app.register_blueprint(recommendation_blueprint, url_prefix="/api/v1")

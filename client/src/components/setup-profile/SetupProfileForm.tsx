@@ -1,185 +1,89 @@
-import { useState, type FormEvent } from "react";
-import { ArrowRight, ShieldCheck } from "lucide-react";
-import GenderSelector from "./GenderSelector";
-import PersonalInfoFields from "./PersonalInfoFields";
-import GoalSelector from "./GoalSelector";
-import AdditionalInfo from "./AdditionalInfo";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, HeartPulse, Info, ShieldCheck } from "lucide-react";
 import PlanGenerationLoader from "./PlanGenerationLoader";
 import { normalizeRecommendation, type SetupProfile } from "../../lib/workspace";
 import type { Recommendation } from "../../pages/RecommendationPage";
 
-/**
- * Full "Setup Profile" form. On submit the profile is validated and sent to
- * the backend AI endpoint, which returns the personalized plan applied to the
- * workspace.
- */
-interface SetupProfileFormProps {
-  onRecommendationReady: (plan: Recommendation, profile: SetupProfile) => void;
-  initialProfile?: SetupProfile | null;
+interface SetupProfileFormProps { onRecommendationReady: (plan: Recommendation, profile: SetupProfile) => void; initialProfile?: SetupProfile | null; }
+type TextKey = Exclude<keyof SetupProfile, "gender" | "heightUnit" | "weightUnit">;
+
+const STEPS = ["Personal", "Goals", "Experience", "Workouts", "Health", "Nutrition", "Recovery", "Review"];
+const GOALS = [
+  ["lose-body-fat", "Lose body fat"], ["build-muscle", "Build muscle"], ["get-lean-defined", "Get lean & defined"], ["improve-strength", "Improve strength"],
+  ["improve-endurance", "Improve endurance"], ["overall-fitness", "Overall fitness"], ["maintain-physique", "Maintain physique"], ["athletic-performance", "Athletic performance"],
+];
+const EQUIPMENT = ["no equipment", "dumbbells", "adjustable dumbbells", "resistance bands", "barbell", "weight plates", "bench", "pull-up bar", "cable machines", "full gym equipment", "treadmill", "stationary bicycle"];
+
+function blankProfile(): SetupProfile {
+  return { gender: "other", age: "", height: "", heightUnit: "cm", weight: "", weightUnit: "kg", activityLevel: "", goal: "", additionalInfo: "", equipment: [], physiqueFocus: [], priorityMuscleGroups: [], enduranceActivities: [], sportsActivities: [], dislikedExercises: [], unavailableDays: [], painfulMovements: [], eatingPattern: [], allergies: [], intolerances: [], avoidedFoods: [], dislikedFoods: [], preferredProteins: [], preferredCarbs: [], preferredCuisines: [], cookingEquipment: [] };
+}
+function label(value: string) { return value.replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()); }
+
+function Choice({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
+  return <button type="button" onClick={onClick} aria-pressed={selected} className={`profile-choice${selected ? " is-selected" : ""}`}>{selected && <Check size={14} aria-hidden="true" />}<span>{children}</span></button>;
+}
+function Field({ label: fieldLabel, optional = false, hint, children }: { label: string; optional?: boolean; hint?: string; children: ReactNode }) {
+  return <label className="profile-field"><span>{fieldLabel}{optional && <em>Optional</em>}{hint && <span className="profile-field__hint" title={hint}><Info size={13} /></span>}</span>{children}</label>;
 }
 
-function validateProfile(profile: SetupProfile): string {
-  const age = Number(profile.age);
-  if (!profile.age || !Number.isFinite(age) || age < 18 || age > 100) {
-    return "Please enter an age between 18 and 100.";
-  }
-
-  const height = Number(profile.height);
-  const heightValid =
-    profile.heightUnit === "cm"
-      ? height >= 50 && height <= 300
-      : height >= 2 && height <= 10;
-  if (!profile.height || !Number.isFinite(height) || !heightValid) {
-    return profile.heightUnit === "cm"
-      ? "Please enter a height between 50 and 300 cm."
-      : "Please enter a height between 2 and 10 ft.";
-  }
-
-  const weight = Number(profile.weight);
-  if (!profile.weight || !Number.isFinite(weight) || weight < 20 || weight > 700) {
-    return "Please enter a weight between 20 and 700.";
-  }
-
-  if (!profile.activityLevel) {
-    return "Select your activity level so Bodiva AI can tailor your plan.";
-  }
-
-  return "";
-}
-
-export default function SetupProfileForm({
-  onRecommendationReady,
-  initialProfile,
-}: SetupProfileFormProps) {
-  // ── Form state (prefilled when updating an existing profile) ──
-  const [gender, setGender] = useState<SetupProfile["gender"]>(
-    initialProfile?.gender ?? "male",
-  );
-  const [age, setAge] = useState(initialProfile?.age ?? "");
-  const [height, setHeight] = useState(initialProfile?.height ?? "");
-  const [weight, setWeight] = useState(initialProfile?.weight ?? "");
-  const [heightUnit, setHeightUnit] = useState(initialProfile?.heightUnit ?? "cm");
-  const [weightUnit, setWeightUnit] = useState(initialProfile?.weightUnit ?? "kg");
-  const [activityLevel, setActivityLevel] = useState(
-    initialProfile?.activityLevel ?? "",
-  );
-  const [goal, setGoal] = useState(initialProfile?.goal ?? "lean-fit");
-  const [additionalInfo, setAdditionalInfo] = useState(
-    initialProfile?.additionalInfo ?? "",
-  );
+export default function SetupProfileForm({ onRecommendationReady, initialProfile }: SetupProfileFormProps) {
+  const [profile, setProfile] = useState<SetupProfile>(() => ({ ...blankProfile(), ...initialProfile }));
+  const [step, setStep] = useState(0);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError("");
-
-    const profile: SetupProfile = {
-      gender,
-      age: age.trim(),
-      height: height.trim(),
-      heightUnit,
-      weight: weight.trim(),
-      weightUnit,
-      activityLevel,
-      goal,
-      additionalInfo: additionalInfo.trim(),
-    };
-
-    const validationError = validateProfile(profile);
-    if (validationError) {
-      setError(validationError);
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      const response = await fetch("/api/v1/recommendations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(profile),
-      });
-      const body = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new Error(
-          body?.error?.message || "We could not create your plan. Please try again.",
-        );
-      }
-      const plan = normalizeRecommendation(body?.data);
-      if (!plan) {
-        throw new Error(
-          "The AI returned an incomplete plan. Please try again.",
-        );
-      }
-      onRecommendationReady(plan, profile);
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Something went wrong. Please try again.",
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+  const progress = useMemo(() => `${Math.round(((step + 1) / STEPS.length) * 100)}%`, [step]);
+  const set = (key: TextKey, value: string | boolean | string[]) => setProfile((current) => ({ ...current, [key]: value }));
+  const toggle = (key: TextKey, value: string) => setProfile((current) => {
+    const selected = Array.isArray(current[key]) ? current[key] as string[] : [];
+    const next = selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value];
+    if (key === "equipment" && value === "no equipment") return { ...current, equipment: next.includes(value) ? [value] : [] };
+    if (key === "equipment") return { ...current, equipment: next.filter((item) => item !== "no equipment") };
+    return { ...current, [key]: next };
+  });
+  const setUnits = (metric: boolean) => setProfile((current) => {
+    const height = Number(current.height); const weight = Number(current.weight);
+    if (metric && current.heightUnit === "ft") return { ...current, heightUnit: "cm", weightUnit: "kg", height: Number.isFinite(height) ? (height * 30.48).toFixed(0) : "", weight: Number.isFinite(weight) ? (weight * 0.45359237).toFixed(1) : "" };
+    if (!metric && current.heightUnit === "cm") { const feet = height / 30.48; const wholeFeet = Math.floor(feet); return { ...current, heightUnit: "ft", weightUnit: "lbs", height: Number.isFinite(feet) ? feet.toFixed(3) : "", heightFt: Number.isFinite(feet) ? String(wholeFeet) : "", heightIn: Number.isFinite(feet) ? String(Math.round((feet - wholeFeet) * 12)) : "", weight: Number.isFinite(weight) ? (weight / 0.45359237).toFixed(1) : "" }; }
+    return current;
+  });
+  const updateImperialHeight = (feet: string, inches: string) => { const height = Number(feet) + Number(inches || 0) / 12; setProfile((current) => ({ ...current, heightFt: feet, heightIn: inches, height: Number.isFinite(height) && feet ? height.toFixed(3) : "" })); };
+  const validateStep = () => {
+    const age = Number(profile.age); const height = Number(profile.height); const weight = Number(profile.weight);
+    if (step === 0) { if (!Number.isInteger(age) || age < 18 || age > 100) return "Enter an age from 18 to 100."; if (!Number.isFinite(height) || height < (profile.heightUnit === "cm" ? 50 : 2) || height > (profile.heightUnit === "cm" ? 300 : 10)) return "Enter a supported height."; if (!Number.isFinite(weight) || weight < 20 || weight > 700) return "Enter a supported weight."; }
+    if (step === 1 && !profile.goal) return "Choose the goal that matters most right now.";
+    if (step === 2 && (!profile.experienceLevel || !profile.activityLevel)) return "Select your exercise experience and usual daily activity.";
+    if (step === 3 && (!profile.workoutLocation || !profile.equipment?.length || !profile.workoutDaysPerWeek || !profile.sessionDuration)) return "Choose your workout location, available equipment, weekly days and session time.";
+    if (step === 4 && !profile.healthDisclosure) return "Choose the health-screening option that best fits. You can keep details private.";
+    return "";
   };
+  const next = () => { const validation = validateStep(); if (validation) { setError(validation); return; } setError(""); setStep((current) => Math.min(current + 1, STEPS.length - 1)); };
+  const submit = async (event: FormEvent) => { event.preventDefault(); const validation = validateStep(); if (validation) { setError(validation); return; } setIsSubmitting(true); setError(""); try { const response = await fetch("/api/v1/recommendations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) }); const body = await response.json().catch(() => null); if (!response.ok) throw new Error(body?.error?.message || "We could not create your plan. Please try again."); const plan = normalizeRecommendation(body?.data); if (!plan) throw new Error("The AI response was incomplete. Please try again."); onRecommendationReady(plan, profile); } catch (requestError) { setError(requestError instanceof Error ? requestError.message : "Something went wrong. Please try again."); } finally { setIsSubmitting(false); } };
+  if (isSubmitting) return <PlanGenerationLoader />;
 
-  if (isSubmitting) {
-    return <PlanGenerationLoader />;
-  }
+  const text = (key: TextKey) => (profile[key] as string | undefined) ?? "";
+  const selected = (key: TextKey) => (profile[key] as string[] | undefined) ?? [];
+  return <form onSubmit={submit} className="setup-form profile-wizard" noValidate>
+    <div className="setup-form__head"><p className="profile-kicker">Personalized setup · {step + 1} of {STEPS.length}</p><h2>{STEPS[step]}</h2><p>Required questions are marked below. Optional details make your plan more practical; you can edit everything later.</p></div>
+    <div className="profile-progress" aria-label={`Profile setup progress: ${progress}`}><span style={{ width: progress }} /></div>
+    <ol className="profile-steps" aria-label="Profile sections">{STEPS.map((name, index) => <li key={name} className={index === step ? "is-active" : index < step ? "is-done" : ""}>{index < step ? <Check size={12} /> : index + 1}<span>{name}</span></li>)}</ol>
 
-  return (
-    <form onSubmit={handleSubmit} className="setup-form" noValidate>
-      <div className="setup-form__head">
-        <h2>Create your AI plan</h2>
-        <p>
-          Share a few details about your body and goals. Bodiva AI analyses them and
-          builds your workout and nutrition plan straight into your workspace.
-        </p>
-      </div>
+    {step === 0 && <section className="profile-stage"><p className="profile-stage__intro">We use age, measurements, biological sex and usual activity only to estimate adult energy needs. You may decline the biological-sex answer; then Bodiva will not calculate sex-specific targets.</p><div className="profile-field-grid"><Field label="Age"><input type="number" value={profile.age} onChange={(event) => set("age", event.target.value)} placeholder="18+" /></Field><Field label="Measurement preference"><div className="profile-inline"><Choice selected={profile.heightUnit === "cm"} onClick={() => setUnits(true)}>Metric (kg/cm)</Choice><Choice selected={profile.heightUnit === "ft"} onClick={() => setUnits(false)}>Imperial (lb/ft/in)</Choice></div></Field>{profile.heightUnit === "cm" ? <Field label="Height"><input type="number" value={profile.height} onChange={(event) => set("height", event.target.value)} placeholder="cm" /></Field> : <Field label="Height"><div className="profile-split"><input type="number" value={profile.heightFt ?? ""} onChange={(event) => updateImperialHeight(event.target.value, profile.heightIn ?? "")} placeholder="ft" /><input type="number" value={profile.heightIn ?? ""} onChange={(event) => updateImperialHeight(profile.heightFt ?? "", event.target.value)} placeholder="in" /></div></Field>}<Field label={`Current weight (${profile.weightUnit})`}><input type="number" value={profile.weight} onChange={(event) => set("weight", event.target.value)} placeholder={profile.weightUnit} /></Field><Field label={`Target weight (${profile.weightUnit})`} optional><input type="number" value={text("targetWeight")} onChange={(event) => set("targetWeight", event.target.value)} placeholder="Optional" /></Field></div><Field label="Biological sex for metabolic estimation" optional hint="Mifflin-St Jeor uses sex-specific constants. We do not guess when this is undisclosed."><div className="profile-choice-grid profile-choice-grid--three">{[["male", "Male"], ["female", "Female"], ["other", "Prefer not to say"]].map(([value, name]) => <Choice key={value} selected={profile.gender === value} onClick={() => setProfile((current) => ({ ...current, gender: value as SetupProfile["gender"] }))}>{name}</Choice>)}</div></Field><div className="profile-field-grid"><Field label="Estimated body fat" optional><input type="number" value={text("bodyFatPercent")} onChange={(event) => set("bodyFatPercent", event.target.value)} placeholder="Only if known (%)" /></Field><Field label="Waist circumference" optional><input type="number" value={text("waistCircumferenceCm")} onChange={(event) => set("waistCircumferenceCm", event.target.value)} placeholder="Only if known (cm)" /></Field></div><Field label="How would you describe your current physique?" optional><select value={text("physiqueDescription")} onChange={(event) => set("physiqueDescription", event.target.value)}><option value="">I’d rather not say / I don’t know</option><option value="slim">Slim</option><option value="average">Average</option><option value="overweight">Higher body fat</option><option value="muscular">Muscular</option><option value="higher body fat with some muscle">Higher body fat with some muscle</option></select></Field></section>}
 
-      <GenderSelector value={gender} onChange={setGender} />
+    {step === 1 && <section className="profile-stage"><Field label="Primary fitness goal"><div className="profile-choice-grid profile-choice-grid--two">{GOALS.map(([value, name]) => <Choice key={value} selected={profile.goal === value} onClick={() => set("goal", value)}>{name}</Choice>)}</div></Field>{["lose-body-fat", "get-lean-defined"].includes(profile.goal) && <Field label="For this goal, what matters most?" optional><div className="profile-inline">{["body weight", "body fat", "waist measurements", "preserve muscle"].map((item) => <Choice key={item} selected={text("goalPriority") === item} onClick={() => set("goalPriority", item)}>{label(item)}</Choice>)}</div></Field>}{profile.goal === "build-muscle" && <Field label="Muscle-building priority" optional><div className="profile-inline">{["muscle size", "strength", "both"].map((item) => <Choice key={item} selected={text("goalPriority") === item} onClick={() => set("goalPriority", item)}>{label(item)}</Choice>)}</div></Field>}{profile.goal === "improve-endurance" && <Field label="Activities you enjoy" optional><div className="profile-inline">{["running", "cycling", "walking", "swimming", "other"].map((item) => <Choice key={item} selected={selected("enduranceActivities").includes(item)} onClick={() => toggle("enduranceActivities", item)}>{label(item)}</Choice>)}</div></Field>}<div className="profile-field-grid"><Field label="Desired outcome" optional><input value={text("targetOutcome")} onChange={(event) => set("targetOutcome", event.target.value)} placeholder="e.g., feel stronger for hiking" /></Field><Field label="Desired timeline" optional><input value={text("desiredTimeline")} onChange={(event) => set("desiredTimeline", event.target.value)} placeholder="Optional — no promises" /></Field></div><Field label="What motivates you?" optional><textarea value={text("motivation")} onChange={(event) => set("motivation", event.target.value)} maxLength={240} placeholder="Optional" /></Field></section>}
 
-      <PersonalInfoFields
-        age={age}
-        height={height}
-        weight={weight}
-        heightUnit={heightUnit}
-        weightUnit={weightUnit}
-        activityLevel={activityLevel}
-        onAgeChange={setAge}
-        onHeightChange={setHeight}
-        onWeightChange={setWeight}
-        onHeightUnitChange={setHeightUnit}
-        onWeightUnitChange={setWeightUnit}
-        onActivityLevelChange={setActivityLevel}
-      />
+    {step === 2 && <section className="profile-stage"><Field label="Exercise experience"><div className="profile-choice-grid profile-choice-grid--four">{["complete-beginner", "beginner", "intermediate", "advanced"].map((item) => <Choice key={item} selected={text("experienceLevel") === item} onClick={() => set("experienceLevel", item)}>{label(item)}</Choice>)}</div></Field><Field label="Usual daily activity (outside planned workouts)" hint="This keeps work, normal movement and planned exercise separate in the estimate."><select value={profile.activityLevel} onChange={(event) => set("activityLevel", event.target.value)}><option value="">Select activity level</option><option value="sedentary">Mostly sitting</option><option value="lightly-active">Sitting with occasional walking</option><option value="moderately-active">Frequently standing or walking</option><option value="very-active">Physically active</option><option value="extra-active">Heavy physical labor</option></select></Field><div className="profile-field-grid"><Field label="Exercise history" optional><select value={text("exerciseHistory")} onChange={(event) => set("exerciseHistory", event.target.value)}><option value="">Choose if useful</option><option value="less than 3 months">Less than 3 months</option><option value="3–12 months">3–12 months</option><option value="1+ years">1+ years</option></select></Field><Field label="Technique confidence" optional><select value={text("techniqueConfidence")} onChange={(event) => set("techniqueConfidence", event.target.value)}><option value="">Choose if useful</option><option value="not confident yet">Not confident yet</option><option value="some common exercises">Some common exercises</option><option value="confident">Confident</option></select></Field><Field label="Daily steps" optional><input type="number" value={text("dailySteps")} onChange={(event) => set("dailySteps", event.target.value)} placeholder="If known" /></Field><Field label="Sitting hours" optional><input type="number" value={text("sittingHours")} onChange={(event) => set("sittingHours", event.target.value)} placeholder="Per usual day" /></Field></div></section>}
 
-      <GoalSelector value={goal} onChange={setGoal} />
+    {step === 3 && <section className="profile-stage"><Field label="Where do you prefer to exercise?"><div className="profile-inline">{["home", "gym", "outdoors", "combination"].map((item) => <Choice key={item} selected={text("workoutLocation") === item} onClick={() => set("workoutLocation", item)}>{label(item)}</Choice>)}</div></Field><Field label="Available equipment"><div className="profile-choice-grid profile-choice-grid--three">{EQUIPMENT.map((item) => <Choice key={item} selected={selected("equipment").includes(item)} onClick={() => toggle("equipment", item)}>{label(item)}</Choice>)}</div></Field><div className="profile-field-grid"><Field label="Days per week"><select value={text("workoutDaysPerWeek")} onChange={(event) => set("workoutDaysPerWeek", event.target.value)}><option value="">Select</option><option value="1">1–2 days</option><option value="3">3 days</option><option value="4">4 days</option><option value="5">5 days</option><option value="6">6 days</option><option value="7">Flexible / 7 days</option></select></Field><Field label="Time per session"><select value={text("sessionDuration")} onChange={(event) => set("sessionDuration", event.target.value)}><option value="">Select</option>{["15–20 minutes", "20–30 minutes", "30–45 minutes", "45–60 minutes", "60–90 minutes", "more than 90 minutes"].map((item) => <option key={item} value={item}>{label(item)}</option>)}</select></Field><Field label="Training style" optional><select value={text("trainingStyle")} onChange={(event) => set("trainingStyle", event.target.value)}><option value="">Flexible</option>{["full-body", "upper/lower", "push/pull/legs", "cardio-focused", "strength-focused"].map((item) => <option key={item} value={item}>{label(item)}</option>)}</select></Field><Field label="Equipment limitations or dislikes" optional><input value={text("equipmentLimitations")} onChange={(event) => set("equipmentLimitations", event.target.value)} placeholder="Optional" /></Field></div></section>}
 
-      <AdditionalInfo value={additionalInfo} onChange={setAdditionalInfo} />
+    {step === 4 && <section className="profile-stage"><p className="profile-stage__intro">This is not medical screening or diagnosis. Share only what is useful for safer exercise. Bodiva never treats a blank answer as “no limitations.”</p><Field label="Health and physical limitations"><div className="profile-choice-grid profile-choice-grid--two">{[["none-known", "No known restrictions"], ["has-limitations", "I have limitations"], ["not-sure", "I’m not sure"], ["prefer-not-to-disclose", "Prefer not to disclose"]].map(([value, name]) => <Choice key={value} selected={text("healthDisclosure") === value} onClick={() => set("healthDisclosure", value)}>{name}</Choice>)}</div></Field>{text("healthDisclosure") === "has-limitations" && <><Field label="Restrictions, pain, or movements to avoid" optional><textarea value={text("limitationsDescription")} onChange={(event) => set("limitationsDescription", event.target.value)} placeholder="Use general details only, such as ‘knee discomfort with deep squats’." /></Field><Field label="Healthcare-professional restrictions" optional><input value={text("professionalRestrictions")} onChange={(event) => set("professionalRestrictions", event.target.value)} placeholder="Optional" /></Field></>}<div className="profile-checks"><label><input type="checkbox" checked={Boolean(profile.pregnancyOrBreastfeeding)} onChange={(event) => set("pregnancyOrBreastfeeding", event.target.checked)} />Pregnant or breastfeeding (calorie targets will be withheld)</label><label><input type="checkbox" checked={Boolean(profile.eatingDisorderConcern)} onChange={(event) => set("eatingDisorderConcern", event.target.checked)} />Eating-related concern or a need for professional support</label></div></section>}
 
-      <div className="setup-submit">
-        {error && (
-          <p role="alert" className="form-error">
-            {error}
-          </p>
-        )}
+    {step === 5 && <section className="profile-stage"><p className="profile-stage__intro">All food questions are optional. Allergies are treated as hard exclusions when they are supplied.</p><div className="profile-field-grid"><Field label="Dietary pattern" optional><select value={text("dietaryPattern")} onChange={(event) => set("dietaryPattern", event.target.value)}><option value="">No answer yet</option><option value="none">No specific diet</option><option value="vegetarian">Vegetarian</option><option value="vegan">Vegan</option><option value="pescatarian">Pescatarian</option><option value="halal">Halal</option><option value="low-carb">Low-carb</option><option value="other">Other</option></select></Field><Field label="Meals per day" optional><input type="number" value={text("mealsPerDay")} onChange={(event) => set("mealsPerDay", event.target.value)} placeholder="If known" /></Field><Field label="Country or local food context" optional><input value={text("country")} onChange={(event) => set("country", event.target.value)} placeholder="Optional" /></Field><Field label="Food budget" optional><input value={text("foodBudget")} onChange={(event) => set("foodBudget", event.target.value)} placeholder="e.g., budget-conscious" /></Field></div><Field label="Allergies (comma-separated)" optional><input value={selected("allergies").join(", ")} onChange={(event) => set("allergies", event.target.value.split(",").map((item) => item.trim()).filter(Boolean))} placeholder="e.g., peanuts, shellfish" /></Field><div className="profile-field-grid"><Field label="Foods to avoid" optional><input value={selected("avoidedFoods").join(", ")} onChange={(event) => set("avoidedFoods", event.target.value.split(",").map((item) => item.trim()).filter(Boolean))} placeholder="Optional" /></Field><Field label="Preferred protein sources" optional><input value={selected("preferredProteins").join(", ")} onChange={(event) => set("preferredProteins", event.target.value.split(",").map((item) => item.trim()).filter(Boolean))} placeholder="Optional" /></Field><Field label="Cooking ability" optional><select value={text("cookingAbility")} onChange={(event) => set("cookingAbility", event.target.value)}><option value="">No answer yet</option><option value="beginner">Beginner</option><option value="comfortable">Comfortable</option><option value="confident">Confident</option></select></Field><Field label="Quick meals needed?" optional><select value={text("quickMealsNeeded")} onChange={(event) => set("quickMealsNeeded", event.target.value)}><option value="">No answer yet</option><option value="yes">Yes</option><option value="no">No</option></select></Field></div></section>}
 
-        <p className="setup-submit__note">
-          <ShieldCheck size={14} aria-hidden="true" />
-          Your details are sent to Bodiva AI to generate your workspace plan.
-        </p>
+    {step === 6 && <section className="profile-stage"><div className="profile-field-grid"><Field label="Average sleep" optional><input type="number" value={text("sleepHours")} onChange={(event) => set("sleepHours", event.target.value)} placeholder="Hours per night" /></Field><Field label="Sleep quality" optional><select value={text("sleepQuality")} onChange={(event) => set("sleepQuality", event.target.value)}><option value="">No answer yet</option><option value="poor">Poor</option><option value="fair">Fair</option><option value="good">Good</option></select></Field><Field label="Daily stress" optional><select value={text("stressLevel")} onChange={(event) => set("stressLevel", event.target.value)}><option value="">No answer yet</option><option value="low">Low</option><option value="moderate">Moderate</option><option value="high">High</option></select></Field><Field label="Recovery after workouts" optional><select value={text("recoveryExperience")} onChange={(event) => set("recoveryExperience", event.target.value)}><option value="">No answer yet</option><option value="usually good">Usually good</option><option value="sometimes difficult">Sometimes difficult</option><option value="often difficult">Often difficult</option></select></Field></div><Field label="Biggest fitness difficulty" optional><div className="profile-inline">{["lack of time", "motivation", "knowledge", "limited budget", "consistency", "lack of equipment"].map((item) => <Choice key={item} selected={text("biggestDifficulty") === item} onClick={() => set("biggestDifficulty", item)}>{label(item)}</Choice>)}</div></Field><div className="profile-field-grid"><Field label="Instruction detail" optional><select value={text("communicationPreference")} onChange={(event) => set("communicationPreference", event.target.value)}><option value="">No preference</option><option value="short">Short</option><option value="detailed">Detailed</option></select></Field><Field label="Progression preference" optional><select value={text("progressionPreference")} onChange={(event) => set("progressionPreference", event.target.value)}><option value="">No preference</option><option value="gradual">Gradual</option><option value="structured">More structured</option></select></Field></div><Field label="Anything else Bodiva should know?" optional><textarea value={profile.additionalInfo} onChange={(event) => set("additionalInfo", event.target.value.slice(0, 1000))} placeholder="Optional fitness preferences or context. Do not include emergency or detailed medical information." /></Field></section>}
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="btn btn-primary btn-block setup-submit__btn"
-        >
-          {isSubmitting ? "Creating your plan…" : "Create my plan"}
-          {!isSubmitting && <ArrowRight size={16} aria-hidden="true" />}
-        </button>
-      </div>
-    </form>
-  );
+    {step === 7 && <section className="profile-stage profile-review"><HeartPulse size={28} aria-hidden="true" /><h3>Ready for a safer starting plan</h3><p>Bodiva will use your confirmed details, label estimates, keep allergens out, and only generate within your time and equipment. Missing optional details stay unknown—not assumed.</p><dl><div><dt>Goal</dt><dd>{profile.goal ? label(profile.goal) : "Not selected"}</dd></div><div><dt>Training</dt><dd>{profile.workoutDaysPerWeek ? `${profile.workoutDaysPerWeek} day(s) · ${profile.sessionDuration}` : "Not set"}</dd></div><div><dt>Equipment</dt><dd>{profile.equipment?.join(", ") || "Not set"}</dd></div><div><dt>Nutrition targets</dt><dd>{profile.gender === "other" || profile.pregnancyOrBreastfeeding || profile.eatingDisorderConcern ? "Professional review; targets withheld" : "Adult starting estimates"}</dd></div></dl></section>}
+
+    {error && <p role="alert" className="form-error">{error}</p>}
+    <div className="profile-actions">{step > 0 && <button type="button" className="btn btn-ghost" onClick={() => { setError(""); setStep((current) => current - 1); }}><ArrowLeft size={15} />Back</button>}{step < STEPS.length - 1 ? <button type="button" className="btn btn-primary" onClick={next}>Continue<ChevronRight size={15} /></button> : <button type="submit" className="btn btn-primary"><ShieldCheck size={15} />Create my plan<ArrowRight size={15} /></button>}</div>
+  </form>;
 }

@@ -44,6 +44,14 @@ export interface WeeklyDay {
 }
 
 export const GOAL_LABELS: Record<string, string> = {
+  "lose-body-fat": "Lose Body Fat",
+  "build-muscle": "Build Muscle",
+  "get-lean-defined": "Lean & Defined",
+  "improve-strength": "Improve Strength",
+  "improve-endurance": "Improve Endurance",
+  "overall-fitness": "Overall Fitness",
+  "maintain-physique": "Maintain Physique",
+  "athletic-performance": "Athletic Performance",
   "lean-fit": "Lean & Fit",
   "muscle-gain": "Muscle Gain",
   "weight-loss": "Weight Loss",

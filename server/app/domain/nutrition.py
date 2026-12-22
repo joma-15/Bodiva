@@ -1,14 +1,20 @@
-"""Deterministic nutrition calculations for Bodiva.
+"""Deterministic nutrition estimates used by Bodiva.
 
-These helpers implement standard, documented equations. They are the single
-source of truth for calories, protein, carbohydrates, fat, and water targets.
-The AI never invents these values; it only echoes them.
+The calculations deliberately produce a conservative *starting estimate*, not
+medical nutrition therapy. Mifflin-St Jeor is used only for adults for whom
+the sex-specific equation is applicable; the AI only receives the resulting
+values and cannot alter them.
 """
+
+from __future__ import annotations
+
+from dataclasses import dataclass
 
 from app.domain.profile import Profile
 
-# Mifflin-St Jeor BMR (kcal/day). Height is required in centimeters,
-# weight in kilograms.
+
+# Standard activity factors describe normal daily activity. Planned exercise is
+# not added again, preventing accidental double-counting.
 ACTIVITY_MULTIPLIERS = {
     "sedentary": 1.2,
     "lightly-active": 1.375,
@@ -17,26 +23,63 @@ ACTIVITY_MULTIPLIERS = {
     "extra-active": 1.9,
 }
 
-# Goal adjustment factors applied to TDEE.
-GOAL_FACTORS = {
-    "weight-loss": 0.85,
-    "lean-fit": 1.0,
-    "muscle-gain": 1.1,
-    "athletic": 1.0,
-    "build-bulk": 1.1,
-}
-
-# Macronutrient split (fractions of total calories).
-PROTEIN_FRACTION = 0.3
-CARBS_FRACTION = 0.4
-FAT_FRACTION = 0.3
-
-# Hydration guideline: 35 ml per kg of body weight.
-WATER_ML_PER_KG = 35.0
+FAT_LOSS_GOALS = {"lose-body-fat", "get-lean-defined", "weight-loss", "lean-fit"}
+MUSCLE_GAIN_GOALS = {"build-muscle", "muscle-gain", "build-bulk"}
+HIGHER_PROTEIN_GOALS = FAT_LOSS_GOALS | MUSCLE_GAIN_GOALS | {"improve-strength", "athletic-performance"}
 
 
 class NutritionCalculationError(ValueError):
-    """Raised when profile inputs cannot produce a valid calculation."""
+    """A deterministic adult estimate cannot safely be produced."""
+
+
+@dataclass(frozen=True)
+class NutritionEstimate:
+    """Numeric nutrition estimates plus display-safe, labelled targets."""
+
+    available: bool
+    reason: str | None = None
+    bmr: int | None = None
+    tdee: int | None = None
+    calories: int | None = None
+    protein_g: int | None = None
+    carbs_g: int | None = None
+    fat_g: int | None = None
+    hydration_low_l: float | None = None
+    hydration_high_l: float | None = None
+
+    def as_prompt_data(self) -> dict[str, object]:
+        if not self.available:
+            return {
+                "available": False,
+                "reason": self.reason,
+                "display": self.display_targets(),
+                "instruction": "Do not invent calorie or macro targets. Give only general, non-restrictive nutrition guidance and recommend appropriate professional support.",
+            }
+        return {
+            "available": True,
+            "method": "Mifflin-St Jeor BMR × usual daily activity factor; conservative goal adjustment; macros allocated deterministically",
+            "bmr_kcal": self.bmr,
+            "tdee_kcal": self.tdee,
+            "calories_kcal": self.calories,
+            "protein_g": self.protein_g,
+            "carbs_g": self.carbs_g,
+            "fat_g": self.fat_g,
+            "hydration_baseline_l_range": [self.hydration_low_l, self.hydration_high_l],
+            "display": self.display_targets(),
+            "uncertainty": "All values are starting estimates. Monitor energy, hunger, recovery and trend data; adjust with a qualified professional when needed.",
+        }
+
+    def display_targets(self) -> dict[str, str]:
+        if not self.available:
+            unavailable = "Not calculated"
+            return {"calories": unavailable, "protein": unavailable, "carbs": unavailable, "fats": unavailable, "water": unavailable}
+        return {
+            "calories": f"{self.calories:,} kcal (estimate)",
+            "protein": f"{self.protein_g} g (estimate)",
+            "carbs": f"{self.carbs_g} g (estimate)",
+            "fats": f"{self.fat_g} g (estimate)",
+            "water": f"{self.hydration_low_l:.1f}–{self.hydration_high_l:.1f} L baseline",
+        }
 
 
 def _to_kg(weight: float, unit: str) -> float:
@@ -55,10 +98,19 @@ def _to_cm(height: float, unit: str) -> float:
     raise NutritionCalculationError(f"Unsupported height unit: {unit}")
 
 
+def calculation_unavailable_reason(profile: Profile) -> str | None:
+    if profile.gender not in {"male", "female"}:
+        return "A sex-specific Mifflin-St Jeor estimate needs a biological-sex input; Bodiva will not guess it."
+    if profile.requires_professional_review:
+        return "Automatic adult calorie targets are not appropriate for this profile; a qualified clinician or dietitian should individualize them."
+    return None
+
+
 def calculate_bmr(profile: Profile) -> float:
-    """Mifflin-St Jeor BMR in kcal/day."""
-    if profile.gender not in ("male", "female"):
-        raise NutritionCalculationError("BMR requires a known gender (male/female).")
+    """Mifflin-St Jeor BMR in kcal/day for an appropriate adult estimate."""
+    reason = calculation_unavailable_reason(profile)
+    if reason:
+        raise NutritionCalculationError(reason)
     weight_kg = _to_kg(profile.weight, profile.weight_unit)
     height_cm = _to_cm(profile.height, profile.height_unit)
     base = 10 * weight_kg + 6.25 * height_cm - 5 * profile.age
@@ -66,35 +118,74 @@ def calculate_bmr(profile: Profile) -> float:
 
 
 def calculate_tdee(profile: Profile) -> float:
-    """Total daily energy expenditure in kcal/day."""
+    """Total daily energy expenditure using usual activity only."""
     if profile.activity_level not in ACTIVITY_MULTIPLIERS:
         raise NutritionCalculationError(f"Unsupported activity level: {profile.activity_level}")
     return calculate_bmr(profile) * ACTIVITY_MULTIPLIERS[profile.activity_level]
 
 
-def calculate_daily_targets(profile: Profile) -> dict[str, str]:
-    """Return deterministic daily targets for calories, macros, and water."""
-    if profile.goal not in GOAL_FACTORS:
+def _calorie_target(profile: Profile, bmr: float, tdee: float) -> int:
+    """Use bounded, sustainable adjustments rather than aggressive factors."""
+    if profile.goal in FAT_LOSS_GOALS:
+        deficit = min(500.0, tdee * 0.15)
+        # A floor prevents a generic formula from creating a steep target.
+        return round(max(tdee - deficit, bmr * 1.1))
+    if profile.goal in MUSCLE_GAIN_GOALS:
+        return round(tdee + min(300.0, tdee * 0.05))
+    return round(tdee)
+
+
+def _macro_targets(profile: Profile, calories: int, weight_kg: float) -> tuple[int, int, int]:
+    """Allocate protein and fat from body mass, then carbohydrates by remainder.
+
+    Protein stays in a moderate 1.2–1.6 g/kg range before an energy cap. This
+    avoids prescribing an arbitrary high-protein diet to every user.
+    """
+    protein_per_kg = 1.6 if profile.goal in HIGHER_PROTEIN_GOALS else 1.2
+    protein_g = min(round(weight_kg * protein_per_kg), round(calories * 0.30 / 4))
+    # Keep a reasonable fat floor while reserving meaningful carbohydrate.
+    fat_g = max(round(weight_kg * 0.7), round(calories * 0.25 / 9))
+    remaining = calories - protein_g * 4 - fat_g * 9
+    minimum_carb_energy = calories * 0.25
+    if remaining < minimum_carb_energy:
+        fat_g = max(round(calories * 0.20 / 9), round(weight_kg * 0.5))
+        remaining = calories - protein_g * 4 - fat_g * 9
+    carbs_g = max(0, round(remaining / 4))
+    return protein_g, carbs_g, fat_g
+
+
+def calculate_nutrition_estimate(profile: Profile) -> NutritionEstimate:
+    if profile.goal not in FAT_LOSS_GOALS | MUSCLE_GAIN_GOALS | {"improve-strength", "improve-endurance", "overall-fitness", "maintain-physique", "athletic-performance", "athletic"}:
         raise NutritionCalculationError(f"Unsupported goal: {profile.goal}")
+    reason = calculation_unavailable_reason(profile)
+    if reason:
+        return NutritionEstimate(available=False, reason=reason)
+    bmr = calculate_bmr(profile)
     tdee = calculate_tdee(profile)
-    calories = round(tdee * GOAL_FACTORS[profile.goal])
-
-    protein_g = round((calories * PROTEIN_FRACTION) / 4)
-    carbs_g = round((calories * CARBS_FRACTION) / 4)
-    fat_g = round((calories * FAT_FRACTION) / 9)
-
+    calories = _calorie_target(profile, bmr, tdee)
     weight_kg = _to_kg(profile.weight, profile.weight_unit)
-    water_l = round(weight_kg * WATER_ML_PER_KG / 1000.0, 1)
+    protein_g, carbs_g, fat_g = _macro_targets(profile, calories, weight_kg)
+    return NutritionEstimate(
+        available=True,
+        bmr=round(bmr),
+        tdee=round(tdee),
+        calories=calories,
+        protein_g=protein_g,
+        carbs_g=carbs_g,
+        fat_g=fat_g,
+        hydration_low_l=round(weight_kg * 0.030, 1),
+        hydration_high_l=round(weight_kg * 0.035, 1),
+    )
 
-    return {
-        "calories": f"{calories:,} kcal",
-        "protein": f"{protein_g} g",
-        "carbs": f"{carbs_g} g",
-        "fats": f"{fat_g} g",
-        "water": f"{water_l:.1f} L",
-    }
+
+def calculate_daily_targets(profile: Profile) -> dict[str, str]:
+    """Legacy convenience API that raises when values cannot be calculated."""
+    estimate = calculate_nutrition_estimate(profile)
+    if not estimate.available:
+        raise NutritionCalculationError(estimate.reason or "Nutrition targets are unavailable.")
+    return estimate.display_targets()
 
 
 def compute_nutrition_targets(profile: Profile) -> dict[str, str]:
-    """Convenience wrapper for the AI layer."""
-    return calculate_daily_targets(profile)
+    """Display targets for the provider, including explicit unavailable values."""
+    return calculate_nutrition_estimate(profile).display_targets()
