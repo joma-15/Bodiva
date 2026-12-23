@@ -90,6 +90,11 @@ const SESSION_SPREAD: Record<number, number[]> = {
   7: [0, 1, 2, 3, 4, 5, 6],
 };
 
+/** The backend writes this sentinel when nutrition targets are intentionally withheld. */
+export function isTargetWithheld(value: string | undefined): boolean {
+  return value?.trim().toLowerCase() === "not calculated";
+}
+
 export function parseMeasurement(raw: string | undefined): Measurement | null {
   const text = raw?.trim() ?? "";
   if (!text) return null;

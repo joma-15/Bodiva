@@ -226,6 +226,45 @@ class NormalizationTests(unittest.TestCase):
         result = validate_recommendation(normalized, profile, nutrition)
         self.assertIn("professional", result["safetyNote"].lower())
 
+    def test_appends_professional_support_to_existing_note_when_nutrition_unavailable(self):
+        profile = make_profile(biologicalSex="other")
+        nutrition = calculate_nutrition_estimate(profile)
+        self.assertFalse(nutrition.available)
+        plan = valid_plan(profile)
+        original_note = plan["safetyNote"]
+        self.assertNotIn("professional", original_note.lower())
+
+        normalized = GroqRecommendationGenerator._normalize_plan(plan, profile, nutrition)
+        normalized = GroqRecommendationGenerator._apply_deterministic_targets(profile, normalized, nutrition)
+        result = validate_recommendation(normalized, profile, nutrition)
+
+        self.assertIn(original_note, result["safetyNote"])
+        self.assertIn("professional", result["safetyNote"].lower())
+        self.assertEqual(result["nutritionPlan"]["dailyTargets"]["calories"], "Not calculated")
+
+    def test_appended_professional_note_respects_length_limit(self):
+        profile = make_profile(biologicalSex="other")
+        nutrition = calculate_nutrition_estimate(profile)
+        plan = valid_plan(profile)
+        plan["safetyNote"] = "General safety guidance. " * 50
+        self.assertGreater(len(plan["safetyNote"]), GroqRecommendationGenerator.SAFETY_NOTE_MAX_LENGTH)
+
+        normalized = GroqRecommendationGenerator._normalize_plan(plan, profile, nutrition)
+        normalized = GroqRecommendationGenerator._apply_deterministic_targets(profile, normalized, nutrition)
+        result = validate_recommendation(normalized, profile, nutrition)
+
+        self.assertLessEqual(len(result["safetyNote"]), GroqRecommendationGenerator.SAFETY_NOTE_MAX_LENGTH)
+        self.assertIn("professional", result["safetyNote"].lower())
+
+    def test_keeps_generic_safety_note_when_nutrition_is_available(self):
+        profile = make_profile()
+        nutrition = calculate_nutrition_estimate(profile)
+        plan = valid_plan(profile)
+        original_note = plan["safetyNote"]
+
+        normalized = GroqRecommendationGenerator._normalize_plan(plan, profile, nutrition)
+        self.assertEqual(normalized["safetyNote"], original_note)
+
     def test_instruction_string_is_split_into_multiple_items(self):
         plan = valid_plan(make_profile())
         exercise = plan["workoutPlan"]["sessions"][0]["exercises"][0]
@@ -415,6 +454,21 @@ class RequestAndRetryTests(unittest.TestCase):
         with patch.object(generator, "_request_plan", side_effect=lambda _profile, _nutrition: copy.deepcopy(plan)):
             result = generator.generate(profile)
         self.assertIn("professional", result["safetyNote"].lower())
+
+    def test_generate_accepts_generic_note_without_retrying_when_nutrition_unavailable(self):
+        profile = make_profile(biologicalSex="other")
+        generator = GroqRecommendationGenerator(api_key="test", model="openai/gpt-oss-20b")
+        plan = valid_plan(profile)
+        self.assertNotIn("professional", plan["safetyNote"].lower())
+        with patch.object(
+            generator, "_request_plan", side_effect=lambda _profile, _nutrition: copy.deepcopy(plan)
+        ) as request_plan:
+            with patch("app.infrastructure.groq_recommendation_generator.time.sleep") as sleep:
+                result = generator.generate(profile)
+        self.assertEqual(request_plan.call_count, 1)
+        sleep.assert_not_called()
+        self.assertIn("professional", result["safetyNote"].lower())
+        self.assertEqual(result["nutritionPlan"]["dailyTargets"]["calories"], "Not calculated")
 
     def test_400_without_parseable_failed_generation_remains_retryable(self):
         profile = make_profile()

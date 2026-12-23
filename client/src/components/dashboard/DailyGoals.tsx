@@ -7,6 +7,7 @@ import {
   Wheat,
   type LucideIcon,
 } from "lucide-react";
+import { isTargetWithheld } from "../../lib/planView";
 import type { Recommendation } from "../../pages/RecommendationPage";
 
 type GoalTone = "amber" | "blue" | "lime" | "mint";
@@ -25,6 +26,11 @@ function extractTarget(source: string | undefined, pattern: RegExp) {
   return source?.match(pattern)?.[0]?.trim() ?? "";
 }
 
+function usableTarget(value: string | undefined) {
+  const trimmed = value?.trim() ?? "";
+  return trimmed && !isTargetWithheld(trimmed) ? trimmed : "";
+}
+
 /** Turn the AI nutrition targets into the workspace's daily goal rows. */
 function buildPlanGoals(plan: Recommendation): Goal[] {
   const targets = plan.nutritionPlan?.dailyTargets ?? {};
@@ -32,7 +38,7 @@ function buildPlanGoals(plan: Recommendation): Goal[] {
     {
       label: "Calories",
       target:
-        targets.calories?.trim() ||
+        usableTarget(targets.calories) ||
         extractTarget(
           plan.nutritionPlan?.calorieGuidance,
           /\b\d[\d,.]*\s*(?:kcal|calories?)\b/i,
@@ -43,20 +49,20 @@ function buildPlanGoals(plan: Recommendation): Goal[] {
     {
       label: "Protein",
       target:
-        targets.protein?.trim() ||
+        usableTarget(targets.protein) ||
         extractTarget(plan.nutritionPlan?.proteinGuidance, /\b\d[\d,.]*\s*g\b/i),
       tone: "mint",
       icon: Beef,
     },
     {
       label: "Carbs",
-      target: targets.carbs?.trim() || "",
+      target: usableTarget(targets.carbs),
       tone: "lime",
       icon: Wheat,
     },
     {
       label: "Water",
-      target: targets.water?.trim() || "",
+      target: usableTarget(targets.water),
       tone: "blue",
       icon: Droplets,
     },
@@ -67,11 +73,16 @@ function buildPlanGoals(plan: Recommendation): Goal[] {
 
 interface DailyGoalsProps {
   plan: Recommendation;
+  onOpenSetup?: () => void;
 }
 
-export default function DailyGoals({ plan }: DailyGoalsProps) {
+export default function DailyGoals({ plan, onOpenSetup }: DailyGoalsProps) {
   const goals = buildPlanGoals(plan);
   const hasTargets = goals.length > 0;
+  const rawTargets = plan.nutritionPlan?.dailyTargets ?? {};
+  const targetsWithheld = Object.values(rawTargets).some((value) =>
+    isTargetWithheld(value),
+  );
   // Nothing has been logged yet when the plan is created, so progress is zero.
   const overall = 0;
   const guidance = plan.nutritionPlan?.calorieGuidance?.trim() ?? "";
@@ -124,10 +135,17 @@ export default function DailyGoals({ plan }: DailyGoalsProps) {
         </div>
 
         <div className="goals-summary__copy">
-          <h3>Your daily targets are ready</h3>
+          <h3>
+            {targetsWithheld
+              ? "Nutrition targets withheld"
+              : hasTargets
+                ? "Your daily targets are ready"
+                : "Nutrition guidance from your plan"}
+          </h3>
           <p>
-            Follow the targets from your AI plan below. Log your meals and water
-            to track progress.
+            {targetsWithheld
+              ? "Daily calorie, protein, carb and water numbers were not calculated for this profile."
+              : "Follow the targets from your AI plan below. Log your meals and water to track progress."}
           </p>
         </div>
       </div>
@@ -160,7 +178,29 @@ export default function DailyGoals({ plan }: DailyGoalsProps) {
         </div>
       )}
 
-      {!hasTargets && !guidance && !firstHabit && (
+      {targetsWithheld && (
+        <div className="goals-note">
+          <span className="goals-note__icon" aria-hidden="true">
+            <Utensils size={14} />
+          </span>
+          <div className="goals-note__copy">
+            <strong>Daily targets are withheld</strong>
+            <p>
+              Bodiva needs a biological-sex answer for the calorie estimate, or a
+              health flag requires professional guidance. Update your profile and
+              regenerate the plan to get daily calorie, protein, carb and water
+              targets.
+            </p>
+            {onOpenSetup && (
+              <button type="button" className="btn btn-ghost" onClick={onOpenSetup}>
+                Update profile
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!hasTargets && !targetsWithheld && !guidance && !firstHabit && (
         <div className="goals-note">
           <span className="goals-note__icon" aria-hidden="true">
             <Utensils size={14} />

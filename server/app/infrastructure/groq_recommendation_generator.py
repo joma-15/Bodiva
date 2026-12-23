@@ -45,6 +45,13 @@ class GroqRecommendationGenerator(RecommendationGenerator):
     # marks every day of the week as available.
     MAX_SESSIONS = 5
 
+    # Matches the validator's safety-note ceiling and the note required when
+    # deterministic adult nutrition targets are deliberately withheld.
+    SAFETY_NOTE_MAX_LENGTH = 1000
+    PROFESSIONAL_SUPPORT_SENTENCE = (
+        "Personal nutrition targets have not been calculated; consult a qualified healthcare professional or registered dietitian for individual guidance."
+    )
+
     # Models documented by Groq as supporting strict JSON-schema structured
     # outputs through the Responses API.
     _STRICT_SCHEMA_MODEL_MARKERS = (
@@ -417,10 +424,37 @@ class GroqRecommendationGenerator(RecommendationGenerator):
                 if flattened is not None:
                     plan[key] = flattened
         safety_note = text_value(plan.get("safetyNote"))
+        needs_professional_support = (
+            (nutrition is not None and not nutrition.available)
+            or (profile is not None and profile.requires_professional_review)
+        )
         if not safety_note:
             safety_note = cls._fallback_safety_note(profile, nutrition)
+        elif needs_professional_support:
+            safety_note = cls._ensure_professional_support_note(safety_note)
         plan["safetyNote"] = safety_note
         return plan
+
+    @classmethod
+    def _ensure_professional_support_note(cls, safety_note: str) -> str:
+        """Append the required limitation to a non-empty model safety note.
+
+        The model sometimes writes a generic safety note even when nutrition
+        targets are withheld. Adding the deterministic limitation preserves
+        that note and makes the withheld-target reason explicit instead of
+        rejecting an otherwise usable plan and spending another request.
+        """
+        if "professional" in safety_note.lower():
+            return safety_note
+        sentence = cls.PROFESSIONAL_SUPPORT_SENTENCE
+        combined = f"{safety_note} {sentence}"
+        if len(combined) <= cls.SAFETY_NOTE_MAX_LENGTH:
+            return combined
+        available = cls.SAFETY_NOTE_MAX_LENGTH - len(sentence) - 2
+        if available <= 0:
+            return sentence[:cls.SAFETY_NOTE_MAX_LENGTH]
+        trimmed = safety_note[:available].rstrip()
+        return f"{trimmed}… {sentence}" if trimmed else sentence
 
     @staticmethod
     def _fallback_safety_note(profile: Profile | None, nutrition: NutritionEstimate | None) -> str:
@@ -552,5 +586,5 @@ class GroqRecommendationGenerator(RecommendationGenerator):
             "WORKOUT PLANNING\nMatch primary goal, experience, normal daily activity, equipment, session time, weekly availability, recovery and reported restrictions. Never use unavailable equipment: use only equipment values allowed by the JSON schema, and 'bodyweight' for equipment-free movements. If equipment is unknown, use bodyweight only. Do not prescribe a painful movement, high-impact work by default, advanced skills for beginners, or a schedule with more sessions than available days; use at most three sessions when weekly availability is unknown and never exceed five sessions. Use balanced movement patterns across the week, appropriate warm-up/cool-down, practical rest, and gradual performance-and-recovery-based progression. Do not tell a person to push through pain.",
             "NUTRITION PLANNING\nThe system_calculated_nutrition object is authoritative. Never calculate, alter, replace, or contradict it. nutritionPlan.dailyTargets are supplied by the server, so do not output them. If it says unavailable, do not give calorie/macronutrient targets or restrictive eating advice, and explicitly recommend professional support in safetyNote. All targets are estimates, not guarantees. Allergies are hard exclusions: never mention foods matching an allergy anywhere in the plan. Respect dietary pattern, intolerances, avoided foods, budget, location, cooking ability and equipment. Meal nutrition may be labelled estimated, never presented as lab-verified exact data. Keep changes realistic rather than extreme.",
             "SAFETY AND PROGRESSION\nThis is general education, never diagnosis or treatment. When the profile indicates limitations, uncertainty, concerning fatigue, pregnancy/breastfeeding, eating-disorder concern, or a need for professional review, state a short appropriate safety note and use a cautious plan. Progress only after completed work, manageable effort, adequate recovery and no pain; explain how to hold or reduce difficulty.",
-            "OUTPUT CONTRACT\nReturn only JSON matching the provided schema. Write frequency, duration (one value from 5 to 180 minutes, for example '35 minutes'), and progression (one or two sentences as a single string, never an array) as plain text. Always include safetyNote. Every exercise needs at least 2 instructions, at least 1 techniqueGuidance item, and at least 1 commonMistakes item. Prefer 3-5 exercises per session (2 minimum, 10 maximum) and 3-5 sample-day meals, and label meal nutrition values as estimates. Keep every string concise. The server supplies dailyTargets and rejects malformed, unsafe, incompatible, or incomplete output.",
+            "OUTPUT CONTRACT\nReturn only JSON matching the provided schema. Write frequency, duration (one value from 5 to 180 minutes, for example '35 minutes'), and progression (one or two sentences as a single string, never an array) as plain text. Always include safetyNote. When system_calculated_nutrition.available is false, safetyNote must explicitly mention professional support and must not state personal calorie or macronutrient targets. Every exercise needs at least 2 instructions, at least 1 techniqueGuidance item, and at least 1 commonMistakes item. Prefer 3-5 exercises per session (2 minimum, 10 maximum) and 3-5 sample-day meals, and label meal nutrition values as estimates. Keep every string concise. The server supplies dailyTargets and rejects malformed, unsafe, incompatible, or incomplete output.",
         ])

@@ -12,6 +12,7 @@ import {
   buildWeeklySchedule,
   extractMeasurement,
   GOAL_LABELS,
+  isTargetWithheld,
   sparkFromSeed,
 } from "../lib/planView";
 import type { SetupProfile } from "../lib/workspace";
@@ -89,16 +90,19 @@ export default function DashboardPage({
     nutritionText,
     /\b\d[\d,.]*\s*(?:l|liters?|litres?|ml)\b/i,
   );
+  const caloriesWithheld = isTargetWithheld(targets?.calories);
+  const proteinWithheld = isTargetWithheld(targets?.protein);
+  const waterWithheld = isTargetWithheld(targets?.water);
 
   const stats = [
     {
       id: "calories",
       label: "Daily calories",
-      value: calories?.display ?? "—",
-      unit: calories?.unit || "kcal",
+      value: calories?.display ?? (caloriesWithheld ? "Withheld" : "—"),
+      unit: calories?.unit || (caloriesWithheld ? "" : "kcal"),
       tone: "amber" as const,
-      change: "AI target",
-      hint: `${goalLabel} plan`,
+      change: caloriesWithheld ? "Not calculated" : "AI target",
+      hint: caloriesWithheld ? "Update profile for targets" : `${goalLabel} plan`,
       icon: <Flame size={19} strokeWidth={2.2} />,
       spark: sparkFromSeed(`${plan.headline}-calories`),
     },
@@ -116,22 +120,22 @@ export default function DashboardPage({
     {
       id: "water",
       label: "Daily water",
-      value: water?.display ?? "—",
-      unit: water?.unit || "L",
+      value: water?.display ?? (waterWithheld ? "Withheld" : "—"),
+      unit: water?.unit || (waterWithheld ? "" : "L"),
       tone: "blue" as const,
-      change: "AI target",
-      hint: "Hydration goal",
+      change: waterWithheld ? "Not calculated" : "AI target",
+      hint: waterWithheld ? "Update profile for targets" : "Hydration goal",
       icon: <Droplets size={19} strokeWidth={2.2} />,
       spark: sparkFromSeed(`${plan.headline}-water`),
     },
     {
       id: "protein",
       label: "Daily protein",
-      value: protein?.display ?? "—",
-      unit: protein?.unit || "g",
+      value: protein?.display ?? (proteinWithheld ? "Withheld" : "—"),
+      unit: protein?.unit || (proteinWithheld ? "" : "g"),
       tone: "lime" as const,
-      change: "AI target",
-      hint: "Protein goal",
+      change: proteinWithheld ? "Not calculated" : "AI target",
+      hint: proteinWithheld ? "Update profile for targets" : "Protein goal",
       icon: <Zap size={19} strokeWidth={2.2} />,
       spark: sparkFromSeed(`${plan.headline}-protein`),
     },
@@ -230,7 +234,7 @@ export default function DashboardPage({
                 plan={plan}
                 onStart={() => showToast("Workout started. Have a strong session!")}
               />
-              <DailyGoals plan={plan} />
+              <DailyGoals plan={plan} onOpenSetup={onOpenSetup} />
             </div>
           </div>
 
