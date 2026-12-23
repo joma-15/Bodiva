@@ -24,6 +24,10 @@ def create_app(config_object: type[Config] = Config) -> Flask:
     @app.get("/api/health")
     def health_check():
         return jsonify({"status": "ok"})
+    
+    @app.get("/")
+    def home(): 
+        return jsonify({"status" : "Bodiva backend is running"})
 
     @app.errorhandler(404)
     def not_found(_error):
