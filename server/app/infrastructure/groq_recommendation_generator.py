@@ -11,7 +11,7 @@ from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from app.domain.nutrition import NutritionEstimate, calculate_nutrition_estimate, compute_nutrition_targets
+from app.domain.nutrition import NutritionEstimate, calculate_nutrition_estimate
 from app.domain.profile import Profile
 from app.domain.recommendation_generator import RecommendationGenerator
 from app.domain.recommendation_validator import RecommendationValidationError, available_equipment, validate_recommendation
@@ -481,12 +481,13 @@ class GroqRecommendationGenerator(RecommendationGenerator):
     @staticmethod
     def _apply_deterministic_targets(profile: Profile, plan: dict, nutrition: NutritionEstimate | None = None) -> dict:
         """Force model nutrition fields to server-calculated values."""
-        targets = nutrition.display_targets() if nutrition else compute_nutrition_targets(profile)
+        estimate = nutrition or calculate_nutrition_estimate(profile)
         nutrition_plan = plan.get("nutritionPlan")
         if not isinstance(nutrition_plan, dict):
             nutrition_plan = {}
             plan["nutritionPlan"] = nutrition_plan
-        nutrition_plan["dailyTargets"] = targets
+        nutrition_plan["dailyTargets"] = estimate.display_targets()
+        nutrition_plan["calculation"] = estimate.calculation_details()
         return plan
 
     @classmethod

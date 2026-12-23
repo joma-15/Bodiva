@@ -64,7 +64,7 @@ def run_deterministic_benchmark() -> dict[str, object]:
             macro_delta = None
             if estimate.available:
                 macro_delta = abs((estimate.protein_g or 0) * 4 + (estimate.carbs_g or 0) * 4 + (estimate.fat_g or 0) * 9 - (estimate.calories or 0))
-            passed = case.accepted and estimate.available == case.nutrition_available and (macro_delta is None or macro_delta <= 4)
+            passed = case.accepted and estimate.available == case.nutrition_available and (macro_delta is None or macro_delta == 0)
             results.append({"name": case.name, "passed": passed, "accepted": True, "nutrition_available": estimate.available, "macro_calorie_delta": macro_delta})
         except ProfileValidationError as error:
             results.append({"name": case.name, "passed": not case.accepted, "accepted": False, "nutrition_available": False, "error": str(error)})

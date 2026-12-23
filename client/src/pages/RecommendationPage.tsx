@@ -18,6 +18,23 @@ export interface Exercise {
   harderAlternative?: string;
 }
 
+export interface NutritionCalculation {
+  available?: boolean;
+  method?: string;
+  activityMultiplier?: number;
+  bmrKcal?: number;
+  tdeeKcal?: number;
+  goalAdjustmentKcal?: number;
+  caloriesKcal?: number;
+  proteinG?: number;
+  carbsG?: number;
+  fatsG?: number;
+  macroCalories?: number;
+  waterMl?: number;
+  waterL?: number;
+  reason?: string;
+}
+
 export interface Recommendation {
   headline: string;
   summary: string;
@@ -28,6 +45,7 @@ export interface Recommendation {
   };
   nutritionPlan: {
     dailyTargets?: { calories?: string; protein?: string; carbs?: string; fats?: string; water?: string };
+    calculation?: NutritionCalculation;
     calorieGuidance: string;
     proteinGuidance: string;
     habits: string[];

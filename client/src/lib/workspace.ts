@@ -146,6 +146,19 @@ function normalizeTargets(value: unknown): Recommendation["nutritionPlan"]["dail
   return result;
 }
 
+function normalizeCalculation(value: unknown): Recommendation["nutritionPlan"]["calculation"] {
+  const raw = asRecord(value); if (!raw) return undefined;
+  const result: Record<string, unknown> = {};
+  if (typeof raw.available === "boolean") result.available = raw.available;
+  if (typeof raw.method === "string") result.method = raw.method;
+  if (typeof raw.reason === "string") result.reason = raw.reason;
+  ["activityMultiplier", "bmrKcal", "tdeeKcal", "goalAdjustmentKcal", "caloriesKcal", "proteinG", "carbsG", "fatsG", "macroCalories", "waterMl", "waterL"].forEach((key) => {
+    const number = raw[key];
+    if (typeof number === "number" && Number.isFinite(number)) result[key] = number;
+  });
+  return result as Recommendation["nutritionPlan"]["calculation"];
+}
+
 export function normalizeRecommendation(raw: unknown): Recommendation | null {
   const candidate = asRecord(raw); const workout = candidate && asRecord(candidate.workoutPlan);
   if (!candidate || !workout || !Array.isArray(workout.sessions)) return null;
@@ -160,7 +173,7 @@ export function normalizeRecommendation(raw: unknown): Recommendation | null {
   if (!sessions.length) return null;
   const nutrition = asRecord(candidate.nutritionPlan) ?? {};
   const sampleDay = Array.isArray(nutrition.sampleDay) ? nutrition.sampleDay.map((rawMeal) => { const meal = asRecord(rawMeal); if (!meal) return null; const idea = asString(meal.idea); return idea ? { meal: asString(meal.meal) || "Meal", idea, ingredients: Array.isArray(meal.ingredients) ? meal.ingredients.map(asRecord).filter((ingredient): ingredient is Record<string, unknown> => ingredient !== null).map((ingredient) => ({ name: asString(ingredient.name), portion: asString(ingredient.portion) })).filter((ingredient) => ingredient.name) : [], estimatedCalories: asString(meal.estimatedCalories), protein: asString(meal.protein), carbs: asString(meal.carbs), fats: asString(meal.fats), preparation: asString(meal.preparation), affordableAlternative: asString(meal.affordableAlternative) } : null; }).filter((meal): meal is NonNullable<typeof meal> => meal !== null) : [];
-  return { headline: asString(candidate.headline) || "Your Personalized Plan", summary: asString(candidate.summary) || "Your plan is ready.", workoutPlan: { frequency: asString(workout.frequency) || `${sessions.length} sessions per week`, sessions, progression: asString(workout.progression) }, nutritionPlan: { dailyTargets: normalizeTargets(nutrition.dailyTargets), calorieGuidance: asString(nutrition.calorieGuidance), proteinGuidance: asString(nutrition.proteinGuidance), habits: asStrings(nutrition.habits), sampleDay }, recoveryTips: asStrings(candidate.recoveryTips), safetyNote: asString(candidate.safetyNote) };
+  return { headline: asString(candidate.headline) || "Your Personalized Plan", summary: asString(candidate.summary) || "Your plan is ready.", workoutPlan: { frequency: asString(workout.frequency) || `${sessions.length} sessions per week`, sessions, progression: asString(workout.progression) }, nutritionPlan: { dailyTargets: normalizeTargets(nutrition.dailyTargets), calculation: normalizeCalculation(nutrition.calculation), calorieGuidance: asString(nutrition.calorieGuidance), proteinGuidance: asString(nutrition.proteinGuidance), habits: asStrings(nutrition.habits), sampleDay }, recoveryTips: asStrings(candidate.recoveryTips), safetyNote: asString(candidate.safetyNote) };
 }
 
 export function loadWorkspace(): StoredWorkspace {

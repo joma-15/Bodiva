@@ -83,6 +83,13 @@ export default function DailyGoals({ plan, onOpenSetup }: DailyGoalsProps) {
   const targetsWithheld = Object.values(rawTargets).some((value) =>
     isTargetWithheld(value),
   );
+  const calculation = plan.nutritionPlan?.calculation;
+  const hasCalculation = Boolean(
+    calculation?.available &&
+      typeof calculation.bmrKcal === "number" &&
+      typeof calculation.tdeeKcal === "number" &&
+      typeof calculation.caloriesKcal === "number",
+  );
   // Nothing has been logged yet when the plan is created, so progress is zero.
   const overall = 0;
   const guidance = plan.nutritionPlan?.calorieGuidance?.trim() ?? "";
@@ -97,11 +104,11 @@ export default function DailyGoals({ plan, onOpenSetup }: DailyGoalsProps) {
       <div className="card-head">
         <div>
           <h2 id="daily-goals-title">Daily goals</h2>
-          <p>{hasTargets ? "Targets from your AI plan" : "AI nutrition plan"}</p>
+          <p>{hasTargets ? "Calculated from your profile" : "AI nutrition plan"}</p>
         </div>
         <span className="pill pill--lime">
           <Sparkles size={11} aria-hidden="true" />
-          AI plan
+          Calculated
         </span>
       </div>
 
@@ -175,6 +182,35 @@ export default function DailyGoals({ plan, onOpenSetup }: DailyGoalsProps) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {hasCalculation && calculation && (
+        <div className="goals-note">
+          <span className="goals-note__icon" aria-hidden="true">
+            <Sparkles size={14} />
+          </span>
+          <div className="goals-note__copy">
+            <strong>Exact calculation breakdown</strong>
+            <p>
+              BMR {calculation.bmrKcal?.toLocaleString()} kcal
+              {typeof calculation.activityMultiplier === "number" &&
+                ` × activity ${calculation.activityMultiplier}`}
+              {" "}= TDEE {calculation.tdeeKcal?.toLocaleString()} kcal
+              {typeof calculation.goalAdjustmentKcal === "number" &&
+                ` · goal adjustment ${
+                  calculation.goalAdjustmentKcal >= 0 ? "+" : ""
+                }${calculation.goalAdjustmentKcal.toLocaleString()} kcal`}
+              {" "}→ {calculation.caloriesKcal?.toLocaleString()} kcal.
+            </p>
+            <p>
+              Protein {calculation.proteinG} g · Carbs {calculation.carbsG} g ·
+              Fats {calculation.fatsG} g ={" "}
+              {calculation.macroCalories?.toLocaleString()} kcal.
+              {typeof calculation.waterMl === "number" &&
+                ` Water ${calculation.waterMl.toLocaleString()} ml (${calculation.waterL} L) at 35 ml/kg.`}
+            </p>
+          </div>
         </div>
       )}
 

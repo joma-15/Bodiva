@@ -172,6 +172,8 @@ def validate_recommendation(plan: Any, profile: Profile, nutrition: NutritionEst
     expected_targets = nutrition.display_targets()
     if nutrition_plan.get("dailyTargets") != expected_targets:
         raise RecommendationValidationError("nutritionPlan.dailyTargets does not match deterministic backend targets.")
+    if "calculation" in nutrition_plan and nutrition_plan["calculation"] != nutrition.calculation_details():
+        raise RecommendationValidationError("nutritionPlan.calculation does not match deterministic backend targets.")
     _text(nutrition_plan.get("calorieGuidance"), "nutritionPlan.calorieGuidance", maximum=800)
     _text(nutrition_plan.get("proteinGuidance"), "nutritionPlan.proteinGuidance", maximum=800)
     _text_list(nutrition_plan.get("habits"), "nutritionPlan.habits", min_items=1, max_items=8)

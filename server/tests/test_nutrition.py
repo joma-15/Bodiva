@@ -4,6 +4,7 @@ from app.domain.nutrition import (
     NutritionCalculationError,
     calculate_bmr,
     calculate_daily_targets,
+    calculate_nutrition_estimate,
     calculate_tdee,
 )
 from app.domain.profile import Profile
@@ -73,13 +74,38 @@ class DailyTargetsTests(unittest.TestCase):
         protein = int(targets["protein"].split(" ")[0])
         carbs = int(targets["carbs"].split(" ")[0])
         fats = int(targets["fats"].split(" ")[0])
-        # calories ≈ protein*4 + carbs*4 + fats*9 (rounding allowed)
-        self.assertAlmostEqual(protein * 4 + carbs * 4 + fats * 9, calories, delta=10)
+        # Integer grams must add up to the calorie target exactly.
+        self.assertEqual(protein * 4 + carbs * 4 + fats * 9, calories)
+
+    def test_macros_are_exact_across_goals_and_activity_levels(self):
+        for goal in ("lose-body-fat", "build-muscle", "improve-strength", "overall-fitness"):
+            for activity in ("sedentary", "lightly-active", "moderately-active", "very-active", "extra-active"):
+                profile = make_profile(goal=goal, activity_level=activity)
+                estimate = calculate_nutrition_estimate(profile)
+                self.assertTrue(estimate.available)
+                self.assertEqual(
+                    estimate.protein_g * 4 + estimate.carbs_g * 4 + estimate.fat_g * 9,
+                    estimate.calories,
+                )
 
     def test_water_follows_weight(self):
         profile = make_profile(weight=70.0)
         targets = calculate_daily_targets(profile)
-        self.assertIn("2.5 L", targets["water"])
+        self.assertEqual(targets["water"], "2.45 L")
+        estimate = calculate_nutrition_estimate(profile)
+        self.assertEqual(estimate.water_ml, 2450)
+        self.assertEqual(estimate.water_l, 2.45)
+
+    def test_calculation_details_match_displayed_targets(self):
+        profile = make_profile()
+        estimate = calculate_nutrition_estimate(profile)
+        details = estimate.calculation_details()
+        self.assertTrue(details["available"])
+        self.assertEqual(details["method"], "Mifflin-St Jeor")
+        self.assertEqual(details["caloriesKcal"], estimate.calories)
+        self.assertEqual(details["macroCalories"], estimate.calories)
+        self.assertEqual(details["waterMl"], estimate.water_ml)
+        self.assertEqual(details["goalAdjustmentKcal"], estimate.calories - estimate.tdee)
 
     def test_invalid_goal_raises(self):
         profile = make_profile(goal="bogus")
