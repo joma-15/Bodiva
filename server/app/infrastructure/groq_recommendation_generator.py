@@ -49,7 +49,7 @@ class GroqRecommendationGenerator(RecommendationGenerator):
     # profile needs professional-review context alongside its numeric targets.
     SAFETY_NOTE_MAX_LENGTH = 1000
     PROFESSIONAL_SUPPORT_SENTENCE = (
-        "Personal nutrition targets have not been calculated; consult a qualified healthcare professional or registered dietitian for individual guidance."
+        "Nutrition targets are general estimates, not individualized medical advice; consult a qualified healthcare professional or registered dietitian for individual guidance."
     )
 
     # Models documented by Groq as supporting strict JSON-schema structured
@@ -96,26 +96,32 @@ class GroqRecommendationGenerator(RecommendationGenerator):
                         seconds = max(1, math.ceil(error.retry_after))
                         if last_validation_error is not None:
                             raise RecommendationServiceError(
-                                f"The AI returned a plan that did not pass Bodiva's safety checks, and Groq is rate-limited right now. Please try again in about {seconds} seconds."
+                                f"The AI returned a plan that did not pass Bodiva's safety checks, and Groq is rate-limited right now. Please try again in about {seconds} seconds. Last validation error: {last_validation_error}"
                             ) from error
                         raise RecommendationServiceError(
-                            f"Groq is rate-limited right now. Please try again in about {seconds} seconds."
+                            f"Groq is rate-limited right now. Please try again in about {seconds} seconds. Provider detail: {error}"
                         ) from error
                     time.sleep(error.retry_after + 0.25)
                 else:
                     time.sleep(self.RETRY_DELAY_SECONDS * attempt)
         if isinstance(last_error, _RetryableResponseError) and last_error.rate_limited:
+            detail = f" Provider detail: {last_error}" if str(last_error) else ""
             if last_error.retry_after is not None:
                 seconds = max(1, math.ceil(last_error.retry_after))
                 raise RecommendationServiceError(
-                    f"Groq is rate-limited right now. Please try again in about {seconds} seconds."
+                    f"Groq is rate-limited right now. Please try again in about {seconds} seconds.{detail}"
                 ) from last_error
-            raise RecommendationServiceError("Groq is rate-limited right now. Please try again shortly.") from last_error
+            raise RecommendationServiceError(
+                f"Groq is rate-limited right now. Please try again shortly.{detail}"
+            ) from last_error
         if isinstance(last_error, RecommendationValidationError):
             raise RecommendationServiceError(
-                "The AI returned a plan that did not pass Bodiva's safety checks. Please try again."
+                f"The AI returned a plan that did not pass Bodiva's safety checks: {last_error}"
             ) from last_error
-        raise RecommendationServiceError("Groq could not generate a reliable plan. Please try again shortly.") from last_error
+        detail = str(last_error).strip() if last_error else "unknown provider error"
+        raise RecommendationServiceError(
+            f"Groq could not generate a reliable plan after {self.MAX_ATTEMPTS} attempt(s): {detail}"
+        ) from last_error
 
     def _request_plan(self, profile: Profile, nutrition: NutritionEstimate) -> dict:
         profile_data = profile.ai_context("plan")
@@ -165,9 +171,13 @@ class GroqRecommendationGenerator(RecommendationGenerator):
                 reason = f" [{code}]" if code else ""
                 message = f"Groq request failed (HTTP {error.code}{reason}): {detail}" if detail else f"Groq request failed (HTTP {error.code}{reason})."
                 raise _RetryableResponseError(message) from error
-            raise RecommendationServiceError("Groq could not generate a plan. Please try again shortly.") from error
+            raise RecommendationServiceError(
+                f"Groq request failed (HTTP {error.code}): {detail or error.reason}"
+            ) from error
         except (URLError, TimeoutError, OSError, HTTPException, UnicodeDecodeError, json.JSONDecodeError) as error:
-            raise _RetryableResponseError("Could not reach a usable Groq response.") from error
+            raise _RetryableResponseError(
+                f"Could not reach Groq ({type(error).__name__}: {error})"
+            ) from error
         if not isinstance(body, dict):
             raise _RetryableResponseError("Groq returned a non-object response.")
         if body.get("error"):
@@ -260,7 +270,7 @@ class GroqRecommendationGenerator(RecommendationGenerator):
         return object_schema({
             "headline": {"type": "string"},
             "summary": {"type": "string"},
-            "safetyNote": {"type": "string", "description": "Brief safety note. Mention professional support explicitly when system_calculated_nutrition.available is false."},
+            "safetyNote": {"type": "string", "description": "Brief safety note. Include professional support guidance for pregnancy, eating-disorder concerns, age over 80, or other health flags."},
             "workoutPlan": object_schema({
                 "frequency": {"type": "string"},
                 "progression": {"type": "string", "description": "One or two sentences as a single string describing gradual progression; never an array or object."},
@@ -465,7 +475,7 @@ class GroqRecommendationGenerator(RecommendationGenerator):
         if needs_clinical_guidance:
             return (
                 "This plan is general education, not medical advice or treatment. "
-                "Personal nutrition targets have not been calculated, so consult a qualified healthcare professional or registered dietitian for individual guidance. "
+                f"{GroqRecommendationGenerator.PROFESSIONAL_SUPPORT_SENTENCE} "
                 "Stop any exercise that causes pain."
             )
         if profile is not None and (profile.limitations_description or profile.painful_movements or profile.professional_restrictions):

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { NavKey } from "./components/dashboard/Sidebar";
 import { needsNutritionRefresh } from "./lib/planView";
+import { postApi } from "./lib/api";
 import {
   loadWorkspace,
   normalizeRecommendation,
@@ -42,22 +43,20 @@ export default function App() {
 
     (async () => {
       try {
-        const response = await fetch("/api/v1/nutrition-targets", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(profile),
-        });
-        const body = await response.json().catch(() => null);
-        if (!response.ok || !body?.data || cancelled) return;
+        const data = await postApi<{
+          dailyTargets?: Recommendation["nutritionPlan"]["dailyTargets"];
+          calculation?: Recommendation["nutritionPlan"]["calculation"];
+        }>("/api/v1/nutrition-targets", profile);
+        if (cancelled) return;
         const refreshed = normalizeRecommendation({
           ...plan,
-          nutritionPlan: { ...plan.nutritionPlan, ...body.data },
+          nutritionPlan: { ...plan.nutritionPlan, ...data },
         });
         if (!refreshed || needsNutritionRefresh(refreshed)) return;
         setPlan(refreshed);
         saveWorkspace({ profile, plan: refreshed });
-      } catch {
-        // Keep the existing workspace if the background refresh is unavailable.
+      } catch (error) {
+        console.error("Could not refresh nutrition targets:", error);
       }
     })();
 

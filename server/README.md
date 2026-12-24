@@ -19,6 +19,26 @@ automatically at startup.
 The client calls `POST /api/v1/recommendations`. During development Vite proxies
 `/api` to `http://localhost:5000`.
 
+When the backend is deployed separately, set `VITE_API_BASE_URL` in the client
+build environment to the Render URL (for example
+`https://your-bodiva-service.onrender.com`). `VITE_API_URL` is also accepted.
+The API sends CORS headers, configurable with `CORS_ORIGINS` (comma-separated
+origins, or `*`).
+
+## Deploy on Render
+
+The repository's `render.yaml` and `server/Procfile` use:
+
+- Root directory: `server`
+- Build command: `pip install -r requirements.txt`
+- Start command: `gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 240 --access-logfile -`
+- Required env var: `GROQ_API_KEY`
+- Optional env vars: `GROQ_MODEL`, `GROQ_TIMEOUT_SECONDS`, `CORS_ORIGINS`
+
+The long gunicorn timeout is required because Groq can take more than the
+default 30 seconds to return a structured plan. `run.py` also respects Render's
+`PORT` variable if you start it with `python run.py`.
+
 The API deliberately does not persist profile data. Put an API key in your local
 environment (or deployment secret store), not in the browser or `.env.example`.
 

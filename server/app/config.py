@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 
@@ -19,3 +20,6 @@ class Config:
     GROQ_TEMPERATURE = float(os.getenv("GROQ_TEMPERATURE", "0.2"))
     GROQ_MAX_OUTPUT_TOKENS = int(os.getenv("GROQ_MAX_OUTPUT_TOKENS", "6000"))
     GROQ_TIMEOUT_SECONDS = int(os.getenv("GROQ_TIMEOUT_SECONDS", "45"))
+    # Comma-separated frontend origins allowed to call the deployed API.
+    # "*" is fine for a public, credential-free API.
+    CORS_ORIGINS = os.getenv("CORS_ORIGINS", "*")
