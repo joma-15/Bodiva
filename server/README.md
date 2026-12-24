@@ -16,14 +16,16 @@ Alternatively, copy `.env.example` to `.env`, set `GROQ_API_KEY`, and run
 `pip install -r requirements.txt`. The application loads `server/.env`
 automatically at startup.
 
-The client calls `POST /api/v1/recommendations`. During development Vite proxies
-`/api` to `http://localhost:5000`.
+The client calls `POST /api/v1/recommendations`. Deployment URLs live in
+`client/deployment.config.json` (defaults to `https://bodiva.onrender.com/` for
+both the frontend origin and API base URL). Change that file to move the app to
+another host. `VITE_API_BASE_URL` / `VITE_FRONTEND_URL` (and legacy
+`VITE_API_URL`) can override the values at build time without editing source.
 
-When the backend is deployed separately, set `VITE_API_BASE_URL` in the client
-build environment to the Render URL (for example
-`https://your-bodiva-service.onrender.com`). `VITE_API_URL` is also accepted.
-The API sends CORS headers, configurable with `CORS_ORIGINS` (comma-separated
-origins, or `*`).
+During development, Vite proxies `/api` to the configured API base URL. To use a
+local backend, set `VITE_API_BASE_URL=http://localhost:5000` in your local
+client environment. The API sends CORS headers, configurable with
+`CORS_ORIGINS` (comma-separated origins, or `*`).
 
 ## Deploy on Render
 

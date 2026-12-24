@@ -1,4 +1,15 @@
-# React + TypeScript + Vite
+# Bodiva Client
+
+## Deployment configuration
+
+Deployment URLs are defined in one place: `deployment.config.json`.
+
+- `apiBaseUrl` is the backend base URL used by the browser (`https://bodiva.onrender.com/` by default).
+- `frontendUrl` is the public frontend origin (`https://bodiva.onrender.com/` by default).
+
+Build-time environment variables (`VITE_API_BASE_URL`, `VITE_FRONTEND_URL`) can override these values without changing source code. Local overrides can be placed in `.env.local`.
+
+## React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 

@@ -1,12 +1,4 @@
-const rawBaseUrl =
-  import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? "";
-
-export const API_BASE_URL = String(rawBaseUrl).trim().replace(/\/+$/, "");
-
-export function apiUrl(path: string): string {
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-  return `${API_BASE_URL}${normalizedPath}`;
-}
+import { apiUrl } from "../config";
 
 function extractErrorMessage(payload: unknown): string {
   if (!payload || typeof payload !== "object") return "";
@@ -48,7 +40,8 @@ export async function postApi<T>(path: string, body: unknown): Promise<T> {
     const detail =
       error instanceof Error ? `${error.name}: ${error.message}` : String(error);
     throw new Error(
-      `Could not reach the Bodiva backend at ${url} (${detail}). Check that the Render service is running and that VITE_API_BASE_URL points to its URL.`,
+      `Could not reach the Bodiva backend at ${url} (${detail}). Check your connection and that the backend is running; you can change the API URL in client/deployment.config.json or VITE_API_BASE_URL.`,
+      { cause: error },
     );
   }
 

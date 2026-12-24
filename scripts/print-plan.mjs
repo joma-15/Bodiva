@@ -8,10 +8,25 @@
  *   node scripts/print-plan.mjs
  *   node scripts/print-plan.mjs --profile '{"gender":"female",...}'
  *   node scripts/print-plan.mjs --profile profile.json
+ *
+ * The backend URL comes from client/deployment.config.json by default and can
+ * be overridden with BODIVA_API_BASE_URL or VITE_API_BASE_URL.
  */
 
 import { readFileSync } from "node:fs";
 import { printPlanToConsole } from "./planSummary.mjs";
+
+const deploymentConfig = JSON.parse(
+  readFileSync(new URL("../client/deployment.config.json", import.meta.url), "utf8"),
+);
+const apiBaseUrl = (
+  process.env.BODIVA_API_BASE_URL ||
+  process.env.VITE_API_BASE_URL ||
+  process.env.VITE_API_URL ||
+  deploymentConfig.apiBaseUrl
+)
+  .trim()
+  .replace(/\/+$/, "");
 
 const DEFAULT_PROFILE = {
   gender: "female",
@@ -60,13 +75,14 @@ async function main() {
 
   let response;
   try {
-    response = await fetch("http://localhost:5000/api/v1/recommendations", {
+    response = await fetch(`${apiBaseUrl}/api/v1/recommendations`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(profile),
     });
   } catch (error) {
-    console.error("Could not reach the Bodiva backend at http://localhost:5000. Is the server running?");
+    console.error(`Could not reach the Bodiva backend at ${apiBaseUrl}.`);
+    console.error("Set BODIVA_API_BASE_URL or start the backend, then try again.");
     console.error(error.message);
     process.exit(1);
   }
