@@ -76,11 +76,30 @@ class ProfileContextTests(unittest.TestCase):
         self.assertIn("available equipment", profile.missing_or_uncertain())
         self.assertEqual(profile.ai_context()["body_measurements"]["body_fat_percent"]["source"], "unknown")
 
-    def test_declined_sex_withholds_sex_specific_targets(self):
+    def test_declined_sex_still_gets_accurate_sex_neutral_targets(self):
         profile = Profile.from_dict(payload(biologicalSex="prefer-not-to-say"))
         estimate = calculate_nutrition_estimate(profile)
-        self.assertFalse(estimate.available)
-        self.assertEqual(estimate.display_targets()["calories"], "Not calculated")
+        self.assertTrue(estimate.available)
+        self.assertEqual(estimate.method, "Mifflin-St Jeor (sex-neutral midpoint)")
+        targets = estimate.display_targets()
+        self.assertNotEqual(targets["calories"], "Not calculated")
+        self.assertIn("kcal", targets["calories"])
+        self.assertEqual(estimate.protein_g * 4 + estimate.carbs_g * 4 + estimate.fat_g * 9, estimate.calories)
+
+    def test_declined_sex_with_body_fat_uses_sex_neutral_katch_mcardle(self):
+        profile = Profile.from_dict(payload(biologicalSex="prefer-not-to-say", bodyFatPercent=22))
+        estimate = calculate_nutrition_estimate(profile)
+        self.assertTrue(estimate.available)
+        self.assertEqual(estimate.method, "Katch-McArdle (body-fat based, sex-neutral)")
+        self.assertGreater(estimate.calories, 0)
+
+    def test_pregnancy_gets_cautious_numeric_targets_instead_of_withheld(self):
+        profile = Profile.from_dict(payload(pregnancyOrBreastfeeding=True))
+        estimate = calculate_nutrition_estimate(profile)
+        self.assertTrue(estimate.available)
+        self.assertEqual(estimate.calories, max(1200, round(estimate.tdee)))
+        self.assertEqual(estimate.protein_g * 4 + estimate.carbs_g * 4 + estimate.fat_g * 9, estimate.calories)
+        self.assertNotEqual(estimate.display_targets()["calories"], "Not calculated")
 
     def test_legacy_goal_is_mapped_at_request_boundary(self):
         profile = Profile.from_dict(payload(goal="weight-loss"))

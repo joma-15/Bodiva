@@ -144,14 +144,14 @@ export default function DailyGoals({ plan, onOpenSetup }: DailyGoalsProps) {
         <div className="goals-summary__copy">
           <h3>
             {targetsWithheld
-              ? "Nutrition targets withheld"
+              ? "Updating nutrition targets"
               : hasTargets
                 ? "Your daily targets are ready"
                 : "Nutrition guidance from your plan"}
           </h3>
           <p>
             {targetsWithheld
-              ? "Daily calorie, protein, carb and water numbers were not calculated for this profile."
+              ? "Recalculating your daily calorie, protein, carb and water numbers from your saved profile."
               : "Follow the targets from your AI plan below. Log your meals and water to track progress."}
           </p>
         </div>
@@ -191,7 +191,10 @@ export default function DailyGoals({ plan, onOpenSetup }: DailyGoalsProps) {
             <Sparkles size={14} />
           </span>
           <div className="goals-note__copy">
-            <strong>Exact calculation breakdown</strong>
+            <strong>
+              Exact calculation breakdown
+              {calculation.method ? ` · ${calculation.method}` : ""}
+            </strong>
             <p>
               BMR {calculation.bmrKcal?.toLocaleString()} kcal
               {typeof calculation.activityMultiplier === "number" &&
@@ -220,12 +223,10 @@ export default function DailyGoals({ plan, onOpenSetup }: DailyGoalsProps) {
             <Utensils size={14} />
           </span>
           <div className="goals-note__copy">
-            <strong>Daily targets are withheld</strong>
+            <strong>Refreshing your targets</strong>
             <p>
-              Bodiva needs a biological-sex answer for the calorie estimate, or a
-              health flag requires professional guidance. Update your profile and
-              regenerate the plan to get daily calorie, protein, carb and water
-              targets.
+              Bodiva is recalculating your numeric daily targets from your profile. If
+              this does not update, regenerate the plan or update your profile.
             </p>
             {onOpenSetup && (
               <button type="button" className="btn btn-ghost" onClick={onOpenSetup}>

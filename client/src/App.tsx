@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import type { NavKey } from "./components/dashboard/Sidebar";
-import { loadWorkspace, saveWorkspace, type SetupProfile } from "./lib/workspace";
+import { needsNutritionRefresh } from "./lib/planView";
+import {
+  loadWorkspace,
+  normalizeRecommendation,
+  saveWorkspace,
+  type SetupProfile,
+} from "./lib/workspace";
 import DashboardPage from "./pages/DashboardPage";
 import type { Recommendation } from "./pages/RecommendationPage";
 import SetupProfilePage from "./pages/SetupProfilePage";
@@ -29,6 +35,36 @@ export default function App() {
   useEffect(() => {
     document.title = PAGE_TITLES[view];
   }, [view]);
+
+  useEffect(() => {
+    if (!plan || !profile || !needsNutritionRefresh(plan)) return;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const response = await fetch("/api/v1/nutrition-targets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(profile),
+        });
+        const body = await response.json().catch(() => null);
+        if (!response.ok || !body?.data || cancelled) return;
+        const refreshed = normalizeRecommendation({
+          ...plan,
+          nutritionPlan: { ...plan.nutritionPlan, ...body.data },
+        });
+        if (!refreshed || needsNutritionRefresh(refreshed)) return;
+        setPlan(refreshed);
+        saveWorkspace({ profile, plan: refreshed });
+      } catch {
+        // Keep the existing workspace if the background refresh is unavailable.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [plan, profile]);
 
   function scrollToTop() {
     window.scrollTo({ top: 0, left: 0 });

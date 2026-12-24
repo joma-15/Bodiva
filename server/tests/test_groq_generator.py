@@ -215,21 +215,22 @@ class NormalizationTests(unittest.TestCase):
         ])
         self.assertEqual(len(result["workoutPlan"]["sessions"][0]["exercises"][0]["commonMistakes"]), 5)
 
-    def test_fallback_safety_note_mentions_professional_when_nutrition_unavailable(self):
-        profile = make_profile(biologicalSex="other")
+    def test_fallback_safety_note_mentions_professional_for_review_profiles(self):
+        profile = make_profile(pregnancyOrBreastfeeding=True)
         nutrition = calculate_nutrition_estimate(profile)
-        self.assertFalse(nutrition.available)
+        self.assertTrue(nutrition.available)
         plan = valid_plan(profile)
         plan.pop("safetyNote")
         normalized = GroqRecommendationGenerator._normalize_plan(plan, profile, nutrition)
         normalized = GroqRecommendationGenerator._apply_deterministic_targets(profile, normalized, nutrition)
         result = validate_recommendation(normalized, profile, nutrition)
         self.assertIn("professional", result["safetyNote"].lower())
+        self.assertNotEqual(result["nutritionPlan"]["dailyTargets"]["calories"], "Not calculated")
 
-    def test_appends_professional_support_to_existing_note_when_nutrition_unavailable(self):
-        profile = make_profile(biologicalSex="other")
+    def test_appends_professional_support_to_existing_note_for_review_profiles(self):
+        profile = make_profile(pregnancyOrBreastfeeding=True)
         nutrition = calculate_nutrition_estimate(profile)
-        self.assertFalse(nutrition.available)
+        self.assertTrue(nutrition.available)
         plan = valid_plan(profile)
         original_note = plan["safetyNote"]
         self.assertNotIn("professional", original_note.lower())
@@ -240,10 +241,10 @@ class NormalizationTests(unittest.TestCase):
 
         self.assertIn(original_note, result["safetyNote"])
         self.assertIn("professional", result["safetyNote"].lower())
-        self.assertEqual(result["nutritionPlan"]["dailyTargets"]["calories"], "Not calculated")
+        self.assertNotEqual(result["nutritionPlan"]["dailyTargets"]["calories"], "Not calculated")
 
     def test_appended_professional_note_respects_length_limit(self):
-        profile = make_profile(biologicalSex="other")
+        profile = make_profile(pregnancyOrBreastfeeding=True)
         nutrition = calculate_nutrition_estimate(profile)
         plan = valid_plan(profile)
         plan["safetyNote"] = "General safety guidance. " * 50
@@ -446,8 +447,8 @@ class RequestAndRetryTests(unittest.TestCase):
         self.assertIn("not medical advice", result["safetyNote"])
         self.assertEqual(len(result["workoutPlan"]["sessions"][0]["exercises"][0]["instructions"]), 2)
 
-    def test_generate_validation_failure_uses_professional_fallback_for_unavailable_nutrition(self):
-        profile = make_profile(biologicalSex="other")
+    def test_generate_validation_failure_uses_professional_fallback_for_review_profiles(self):
+        profile = make_profile(pregnancyOrBreastfeeding=True)
         generator = GroqRecommendationGenerator(api_key="test", model="openai/gpt-oss-20b")
         plan = valid_plan(profile)
         plan.pop("safetyNote")
@@ -455,8 +456,8 @@ class RequestAndRetryTests(unittest.TestCase):
             result = generator.generate(profile)
         self.assertIn("professional", result["safetyNote"].lower())
 
-    def test_generate_accepts_generic_note_without_retrying_when_nutrition_unavailable(self):
-        profile = make_profile(biologicalSex="other")
+    def test_generate_accepts_generic_note_without_retrying_for_review_profiles(self):
+        profile = make_profile(pregnancyOrBreastfeeding=True)
         generator = GroqRecommendationGenerator(api_key="test", model="openai/gpt-oss-20b")
         plan = valid_plan(profile)
         self.assertNotIn("professional", plan["safetyNote"].lower())
@@ -468,7 +469,7 @@ class RequestAndRetryTests(unittest.TestCase):
         self.assertEqual(request_plan.call_count, 1)
         sleep.assert_not_called()
         self.assertIn("professional", result["safetyNote"].lower())
-        self.assertEqual(result["nutritionPlan"]["dailyTargets"]["calories"], "Not calculated")
+        self.assertNotEqual(result["nutritionPlan"]["dailyTargets"]["calories"], "Not calculated")
 
     def test_400_without_parseable_failed_generation_remains_retryable(self):
         profile = make_profile()

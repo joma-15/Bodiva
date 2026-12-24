@@ -342,7 +342,7 @@ class Profile:
 
     @property
     def requires_professional_review(self) -> bool:
-        """Cases where automatic adult energy targets are intentionally withheld."""
+        """Profiles that still get numeric estimates plus a professional-support note."""
         return self.age > 80 or self.pregnancy_or_breastfeeding or self.eating_disorder_concern
 
     def missing_or_uncertain(self) -> list[str]:

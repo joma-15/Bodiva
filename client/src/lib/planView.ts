@@ -95,6 +95,19 @@ export function isTargetWithheld(value: string | undefined): boolean {
   return value?.trim().toLowerCase() === "not calculated";
 }
 
+/** Older saved plans may still contain the withheld sentinel and need a refresh. */
+export function hasWithheldTargets(plan: Recommendation): boolean {
+  const targets = plan.nutritionPlan?.dailyTargets;
+  return Boolean(targets && Object.values(targets).some(isTargetWithheld));
+}
+
+/** True when a saved plan is missing any numeric daily target. */
+export function needsNutritionRefresh(plan: Recommendation): boolean {
+  const targets = plan.nutritionPlan?.dailyTargets ?? {};
+  const keys = ["calories", "protein", "carbs", "fats", "water"] as const;
+  return keys.some((key) => !parseMeasurement(targets[key]));
+}
+
 export function parseMeasurement(raw: string | undefined): Measurement | null {
   const text = raw?.trim() ?? "";
   if (!text) return null;

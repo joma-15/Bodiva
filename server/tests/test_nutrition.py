@@ -10,6 +10,7 @@ from app.domain.nutrition import (
 from app.domain.profile import Profile
 from app.infrastructure.groq_recommendation_generator import GroqRecommendationGenerator
 from app.domain.nutrition import compute_nutrition_targets
+from app import create_app
 
 
 def make_profile(**overrides):
@@ -78,15 +79,41 @@ class DailyTargetsTests(unittest.TestCase):
         self.assertEqual(protein * 4 + carbs * 4 + fats * 9, calories)
 
     def test_macros_are_exact_across_goals_and_activity_levels(self):
-        for goal in ("lose-body-fat", "build-muscle", "improve-strength", "overall-fitness"):
-            for activity in ("sedentary", "lightly-active", "moderately-active", "very-active", "extra-active"):
-                profile = make_profile(goal=goal, activity_level=activity)
+        for gender in ("male", "female", "other"):
+            for goal in ("lose-body-fat", "build-muscle", "improve-strength", "overall-fitness"):
+                for activity in ("sedentary", "lightly-active", "moderately-active", "very-active", "extra-active"):
+                    profile = make_profile(gender=gender, goal=goal, activity_level=activity)
+                    estimate = calculate_nutrition_estimate(profile)
+                    self.assertTrue(estimate.available)
+                    self.assertEqual(
+                        estimate.protein_g * 4 + estimate.carbs_g * 4 + estimate.fat_g * 9,
+                        estimate.calories,
+                        (gender, goal, activity),
+                    )
+
+    def test_extreme_valid_profiles_never_return_negative_or_mismatched_targets(self):
+        for gender in ("male", "female", "other"):
+            for age, height, weight in ((18, 300.0, 700.0), (100, 50.0, 20.0)):
+                profile = make_profile(
+                    gender=gender,
+                    age=age,
+                    height=height,
+                    weight=weight,
+                    activity_level="sedentary",
+                    goal="lose-body-fat",
+                )
                 estimate = calculate_nutrition_estimate(profile)
-                self.assertTrue(estimate.available)
+                self.assertGreaterEqual(estimate.calories, 1200)
                 self.assertEqual(
                     estimate.protein_g * 4 + estimate.carbs_g * 4 + estimate.fat_g * 9,
                     estimate.calories,
                 )
+
+    def test_sex_neutral_mifflin_is_average_of_sex_constants(self):
+        female = calculate_bmr(make_profile(gender="female", body_fat_percent=None))
+        male = calculate_bmr(make_profile(gender="male", body_fat_percent=None))
+        neutral = calculate_bmr(make_profile(gender="other", body_fat_percent=None))
+        self.assertAlmostEqual(neutral, (female + male) / 2, places=6)
 
     def test_water_follows_weight(self):
         profile = make_profile(weight=70.0)
@@ -129,6 +156,26 @@ class DeterministicTargetsTests(unittest.TestCase):
         plan = {}
         result = GroqRecommendationGenerator._apply_deterministic_targets(profile, plan)
         self.assertIn("dailyTargets", result["nutritionPlan"])
+
+
+class NutritionTargetsApiTests(unittest.TestCase):
+    def test_nutrition_targets_endpoint_returns_numbers_for_undisclosed_sex(self):
+        client = create_app().test_client()
+        response = client.post("/api/v1/nutrition-targets", json={
+            "gender": "other",
+            "age": "30",
+            "height": "175",
+            "heightUnit": "cm",
+            "weight": "70",
+            "weightUnit": "kg",
+            "activityLevel": "moderately-active",
+            "goal": "lose-body-fat",
+        })
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()["data"]
+        self.assertTrue(data["calculation"]["available"])
+        self.assertIn("kcal", data["dailyTargets"]["calories"])
+        self.assertNotEqual(data["dailyTargets"]["calories"], "Not calculated")
 
 
 if __name__ == "__main__":

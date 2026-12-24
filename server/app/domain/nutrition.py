@@ -38,6 +38,7 @@ class NutritionEstimate:
 
     available: bool
     reason: str | None = None
+    method: str = "Mifflin-St Jeor"
     bmr: int | None = None
     tdee: int | None = None
     calories: int | None = None
@@ -59,7 +60,7 @@ class NutritionEstimate:
         )
         return {
             "available": True,
-            "method": "Mifflin-St Jeor",
+            "method": self.method,
             "activityMultiplier": self.activity_multiplier,
             "bmrKcal": self.bmr,
             "tdeeKcal": self.tdee,
@@ -83,7 +84,10 @@ class NutritionEstimate:
             }
         return {
             "available": True,
-            "method": "Mifflin-St Jeor BMR × usual daily activity factor; conservative goal adjustment; macros allocated deterministically; water baseline 35 ml/kg",
+            "method": (
+                f"{self.method} BMR × usual daily activity factor; conservative goal adjustment; "
+                "macros allocated deterministically; water baseline 35 ml/kg"
+            ),
             "activity_multiplier": self.activity_multiplier,
             "bmr_kcal": self.bmr,
             "tdee_kcal": self.tdee,
@@ -128,22 +132,48 @@ def _to_cm(height: float, unit: str) -> float:
 
 
 def calculation_unavailable_reason(profile: Profile) -> str | None:
-    if profile.gender not in {"male", "female"}:
-        return "A sex-specific Mifflin-St Jeor estimate needs a biological-sex input; Bodiva will not guess it."
-    if profile.requires_professional_review:
-        return "Automatic adult calorie targets are not appropriate for this profile; a qualified clinician or dietitian should individualize them."
+    # Automatic adult estimates are now produced for every validated profile.
+    # When biological sex is not disclosed, calculate_bmr uses the sex-neutral
+    # midpoint constant (or Katch-McArdle when a body-fat estimate exists)
+    # rather than refusing to return numbers.
+    if profile.gender not in {"male", "female", "other"}:
+        return "A metabolic estimate needs a supported biological-sex value."
     return None
 
 
+# Average of the joined male (+5) and female (−161) Mifflin-St Jeor constants.
+# This keeps an undisclosed-sex estimate deterministic and centered rather than
+# guessing one sex or withholding the whole nutrition plan.
+NEUTRAL_MIFFLIN_CONSTANT = (5 + (-161)) / 2
+MIN_AUTOMATIC_CALORIES = 1200
+
+
+def _bmr_method(profile: Profile) -> str:
+    if profile.gender in {"male", "female"}:
+        return "Mifflin-St Jeor"
+    if profile.body_fat_percent is not None:
+        return "Katch-McArdle (body-fat based, sex-neutral)"
+    return "Mifflin-St Jeor (sex-neutral midpoint)"
+
+
 def calculate_bmr(profile: Profile) -> float:
-    """Mifflin-St Jeor BMR in kcal/day for an appropriate adult estimate."""
+    """Adult BMR in kcal/day for every validated profile."""
     reason = calculation_unavailable_reason(profile)
     if reason:
         raise NutritionCalculationError(reason)
     weight_kg = _to_kg(profile.weight, profile.weight_unit)
+    if profile.gender == "other" and profile.body_fat_percent is not None:
+        lean_mass_kg = weight_kg * (1 - profile.body_fat_percent / 100)
+        return max(0.0, 370 + 21.6 * lean_mass_kg)
     height_cm = _to_cm(profile.height, profile.height_unit)
     base = 10 * weight_kg + 6.25 * height_cm - 5 * profile.age
-    return base + (5 if profile.gender == "male" else -161)
+    if profile.gender == "male":
+        constant = 5.0
+    elif profile.gender == "female":
+        constant = -161.0
+    else:
+        constant = NEUTRAL_MIFFLIN_CONSTANT
+    return max(0.0, base + constant)
 
 
 def calculate_tdee(profile: Profile) -> float:
@@ -155,13 +185,18 @@ def calculate_tdee(profile: Profile) -> float:
 
 def _calorie_target(profile: Profile, bmr: float, tdee: float) -> int:
     """Use bounded, sustainable adjustments rather than aggressive factors."""
+    # Pregnancy, breastfeeding and eating-related concerns get a neutral
+    # maintenance-level estimate instead of a deficit, while still receiving
+    # numeric targets and a professional-support safety note.
+    if profile.pregnancy_or_breastfeeding or profile.eating_disorder_concern:
+        return max(MIN_AUTOMATIC_CALORIES, round(tdee))
     if profile.goal in FAT_LOSS_GOALS:
         deficit = min(500.0, tdee * 0.15)
         # A floor prevents a generic formula from creating a steep target.
-        return round(max(tdee - deficit, bmr * 1.1))
+        return max(MIN_AUTOMATIC_CALORIES, round(max(tdee - deficit, bmr * 1.1)))
     if profile.goal in MUSCLE_GAIN_GOALS:
-        return round(tdee + min(300.0, tdee * 0.05))
-    return round(tdee)
+        return max(MIN_AUTOMATIC_CALORIES, round(tdee + min(300.0, tdee * 0.05)))
+    return max(MIN_AUTOMATIC_CALORIES, round(tdee))
 
 
 def _macro_targets(profile: Profile, calories: int, weight_kg: float) -> tuple[int, int, int]:
@@ -230,6 +265,7 @@ def calculate_nutrition_estimate(profile: Profile) -> NutritionEstimate:
     water_ml = int(round(weight_kg * 35.0))
     return NutritionEstimate(
         available=True,
+        method=_bmr_method(profile),
         bmr=round(bmr),
         tdee=round(tdee),
         calories=calories,

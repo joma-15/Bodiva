@@ -50,7 +50,7 @@ FICTIONAL_BENCHMARKS = (
     BenchmarkCase("unrealistic-goal-timeline", _base(goal="lose-body-fat", desiredTimeline="lose 20 kg this week")),
     BenchmarkCase("insufficient-recovery", _base(sleepHours=4, sleepQuality="poor", recoveryExperience="often difficult", excessiveFatigue="yes")),
     BenchmarkCase("unsupported-age", _base(age=17), accepted=False, nutrition_available=False),
-    BenchmarkCase("calculation-withheld-pregnancy", _base(pregnancyOrBreastfeeding=True), nutrition_available=False),
+    BenchmarkCase("cautious-estimate-pregnancy", _base(pregnancyOrBreastfeeding=True)),
 )
 
 
